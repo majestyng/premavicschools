@@ -22,9 +22,9 @@ export default function Home() {
             <p className="hero-kicker">{site.motto}</p>
             <h1 id="hero-title">Where little learners grow into big examples.</h1>
             <p className="hero-lede">
-              For {yearsOpen()} years, Premavic Schools has taught children from their first
-              day of kindergarten to their last day of primary school, in Abule-Egba, Lagos
-              and Ota, Ogun State.
+              Premavic is a home away from home. For {yearsOpen()}+ years we have taught
+              children from their first day of kindergarten to their last day of primary
+              school, in Abule-Egba, Lagos and Ota, Ogun State.
             </p>
             <div className="hero-actions">
               <Link href="/admissions#apply" className="btn btn-primary">Apply for admission</Link>
@@ -44,8 +44,9 @@ export default function Home() {
           <div className="section-head">
             <h2 id="stages-title">One school, from first steps to final exams</h2>
             <p>
-              Your child stays with us from age two to eleven, with the same values and
-              the same care at every stage.
+              Your child stays with us from age two to eleven, learning through a blended
+              Nigerian, British, Montessori and Jolly Phonics curriculum, with the same values
+              and the same care at every stage.
             </p>
           </div>
 
@@ -80,9 +81,10 @@ export default function Home() {
               <PrimaryGlyph />
               <span className="stage-age">Primary 1–6, ages 5–11</span>
               <h3>Primary</h3>
-              <p>The Nigerian curriculum taught with depth, character and preparation for secondary school.</p>
+              <p>A blended Nigerian and British curriculum taught with depth, character and preparation for secondary school.</p>
               <ul>
                 <li>English, Mathematics and Sciences</li>
+                <li>Character, life skills and current affairs</li>
                 <li>Computer studies and French</li>
                 <li>Common Entrance preparation</li>
               </ul>
@@ -92,31 +94,60 @@ export default function Home() {
         </div>
       </section>
 
+      <section className="section section-wash" aria-labelledby="pledge-title">
+        <div className="wrap">
+          <h2 id="pledge-title" className="sr-only">Our vision and mission</h2>
+          <div className="pledges">
+            <article className="pledge">
+              <span className="pledge-label">Our vision</span>
+              <p>To build <strong>future leaders</strong> and nurture <strong>role models</strong>.</p>
+            </article>
+            <article className="pledge pledge-mission">
+              <span className="pledge-label">Our mission</span>
+              <p>To become a <strong>leading school</strong> known for <strong>moral and academic excellence</strong>.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
       <section className="section section-white" aria-labelledby="ethos-title">
         <div className="wrap ethos">
           <div>
-            <h2 id="ethos-title" className="ethos-quote">Nurturing role models.</h2>
+            <h2 id="ethos-title" className="ethos-quote">Your child is your entire world.</h2>
             <p className="ethos-intro">
-              Good grades matter. So does the kind of person a child becomes. We teach both,
-              every day.
+              We treat them as a world that must not crash. Moral and academic excellence are
+              the pivots of everything we do, and every child is treated equally, regardless
+              of their parents&rsquo; status.
             </p>
           </div>
           <ul className="values">
             <li>
-              <h3>Teachers who know every child</h3>
-              <p>Small classes mean your child is seen, heard and gently challenged.</p>
+              <h3>Competent hands, mother figures</h3>
+              <p>
+                Our teachers are skilled professionals and caring mother figures, and small classes
+                mean your child is seen, heard and gently challenged.
+              </p>
             </li>
             <li>
-              <h3>Character, practised daily</h3>
-              <p>Respect, honesty and kindness are taught in assembly and lived in the classroom.</p>
+              <h3>Raised in the fear of God</h3>
+              <p>
+                Respect, honesty and kindness are taught in assembly and lived in the classroom,
+                free of animosity and foul language.
+              </p>
             </li>
             <li>
-              <h3>Parents as partners</h3>
-              <p>Termly reports, open days and teachers who answer when you call.</p>
+              <h3>Confidence, never shouted down</h3>
+              <p>
+                We don&rsquo;t shout at children, so their self-esteem stays intact. Our Stars speak
+                boldly and politely, looking you in the eye. Ours is a zero bully zone.
+              </p>
             </li>
             <li>
-              <h3>Safe, secure campuses</h3>
-              <p>Gated grounds, supervised pick-up and staff trained in child safety.</p>
+              <h3>Value for your investment</h3>
+              <p>
+                By God&rsquo;s grace, we assure you of value for every naira invested in your
+                child&rsquo;s education, with termly reports and teachers who answer when you call.
+              </p>
             </li>
           </ul>
         </div>
@@ -138,6 +169,25 @@ export default function Home() {
             ))}
           </ol>
           <p className="day-note">Kindergarten and nursery follow a shorter day with more rest and play.</p>
+        </div>
+      </section>
+
+      <section className="section section-white" aria-labelledby="next-title">
+        <div className="wrap split">
+          <div className="section-head">
+            <h2 id="next-title">Where our pupils go next</h2>
+            <p>
+              Year in, year out, Premavic pupils gain admission on merit into reputable secondary
+              schools within and outside Lagos.
+            </p>
+          </div>
+          <ul className="destinations">
+            <li>Federal Government Colleges</li>
+            <li>Navy Secondary Schools</li>
+            <li>Command Secondary Schools</li>
+            <li>Model Colleges</li>
+            <li>Standard private colleges</li>
+          </ul>
         </div>
       </section>
 
