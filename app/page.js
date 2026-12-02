@@ -5,12 +5,12 @@ import { KinderGlyph, NurseryGlyph, PrimaryGlyph } from "@/components/StageGlyph
 import { site, yearsOpen, mapHref, telHref, formatPhone } from "@/lib/site";
 
 const day = [
-  { time: "7:30", title: "Morning welcome", text: "Children arrive, settle in and greet their teacher by name." },
-  { time: "8:00", title: "Assembly", text: "Songs, prayer and a value of the week, said together." },
-  { time: "8:30", title: "Core lessons", text: "Literacy and numeracy while minds are freshest." },
-  { time: "10:30", title: "Break and play", text: "A packed snack, then the playground." },
-  { time: "11:00", title: "Discover", text: "Science, art, music, French and computer studies." },
-  { time: "1:30", title: "Home time", text: "Reading folders packed. Lessons wrap up for the day." },
+  { time: "7:30am", title: "Morning welcome", text: "Children arrive, settle in and greet their teacher by name." },
+  { time: "8:00am", title: "Assembly", text: "Songs, prayer and a value of the week, said together." },
+  { time: "8:30am", title: "Core lessons", text: "Literacy and numeracy while minds are freshest." },
+  { time: "11:20am", title: "Break and play", text: "A packed snack, then the playground." },
+  { time: "After break", title: "Discover", text: "Science, art, music, French and computer studies." },
+  { time: "3:30pm", title: "Home time", text: "Reading folders packed. Lessons wrap up for the day." },
 ];
 
 export default function Home() {
