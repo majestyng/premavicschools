@@ -70,6 +70,9 @@ export default function Header() {
                 </li>
               ))}
             </ul>
+            <Link href="/portal" className="btn btn-outline">
+              Portal
+            </Link>
             <Link href="/admissions#apply" className="btn btn-primary">
               Apply now
             </Link>

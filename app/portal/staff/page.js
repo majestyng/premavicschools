@@ -1,0 +1,324 @@
+"use client";
+
+// Staff: set this term's subjects for my classroom, then enter each pupil's
+// result. Only pupils in my classroom today, only the current session.
+
+import { useEffect, useState } from "react";
+import { api } from "@/lib/firebase";
+import { usePortal, PortalShell, Loading, Notice, useAction } from "@/components/portal/PortalShell";
+import { TERMS, MAX_SCORES, classroomLabel, scoreTotal, gradeFor } from "@/lib/academic";
+import { site } from "@/lib/site";
+
+export default function StaffDashboard() {
+  const { me, loading, error } = usePortal("staff");
+  const [term, setTerm] = useState(TERMS[0].id);
+  const [tab, setTab] = useState("subjects");
+
+  if (loading) return <section className="section"><div className="wrap"><Loading /></div></section>;
+  if (error) return <section className="section"><div className="wrap"><Notice kind="error">{error}</Notice></div></section>;
+
+  if (!me?.classroom) {
+    return (
+      <PortalShell me={me} title="Staff dashboard">
+        <Notice kind="warn">
+          You have not been assigned a classroom yet. An administrator needs to do this
+          before you can add subjects or upload results.
+        </Notice>
+      </PortalShell>
+    );
+  }
+
+  return (
+    <PortalShell
+      me={me}
+      title="Staff dashboard"
+      subtitle={`${classroomLabel(me.classroom, site.campuses)} · ${me.session} session`}
+      nav={
+        <>
+          <button
+            type="button"
+            className="portal-tab"
+            aria-current={tab === "subjects" ? "page" : undefined}
+            onClick={() => setTab("subjects")}
+          >
+            Subjects
+          </button>
+          <button
+            type="button"
+            className="portal-tab"
+            aria-current={tab === "results" ? "page" : undefined}
+            onClick={() => setTab("results")}
+          >
+            Upload results
+          </button>
+        </>
+      }
+    >
+      <div className="field portal-termpick">
+        <label htmlFor="term">Term</label>
+        <select id="term" value={term} onChange={(e) => setTerm(e.target.value)}>
+          {TERMS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+        </select>
+        <span className="field-note">
+          Subjects and results are kept separately for each term and session.
+        </span>
+      </div>
+
+      {tab === "subjects" ? <Subjects term={term} /> : <Results term={term} />}
+    </PortalShell>
+  );
+}
+
+// --- Subjects ---------------------------------------------------------------
+
+function Subjects({ term }) {
+  const [rows, setRows] = useState(null);
+  const act = useAction();
+
+  useEffect(() => {
+    setRows(null);
+    api(`/api/staff/subjects?term=${term}`, { method: "GET" })
+      .then((d) => setRows(d.subjects.length ? d.subjects : [{ name: "" }]))
+      .catch((e) => act.setError(e.message));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [term]);
+
+  if (!rows) return <Loading what="Loading subjects" />;
+
+  async function save(e) {
+    e.preventDefault();
+    const subjects = rows.filter((r) => r.name.trim());
+    const out = await act.run(
+      () => api("/api/staff/subjects", { method: "PUT", body: { term, subjects } }),
+      "Subjects saved."
+    );
+    if (out) setRows(out.subjects.length ? out.subjects : [{ name: "" }]);
+  }
+
+  return (
+    <form className="form" onSubmit={save} noValidate>
+      <h2>Subjects for {term} term</h2>
+      <p className="field-note">
+        Type each subject your class takes this term. You can add, rename or remove them
+        at any time. Renaming a subject does not change results already uploaded.
+      </p>
+
+      {rows.map((r, i) => (
+        <div className="subject-row" key={r.id || i}>
+          <div className="field">
+            <label htmlFor={`subject-${i}`} className="sr-only">Subject {i + 1}</label>
+            <input
+              id={`subject-${i}`}
+              type="text"
+              value={r.name}
+              placeholder="e.g. Mathematics"
+              onChange={(e) =>
+                setRows((xs) => xs.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))
+              }
+            />
+          </div>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => setRows((xs) => (xs.length === 1 ? [{ name: "" }] : xs.filter((_, j) => j !== i)))}
+          >
+            Remove
+          </button>
+        </div>
+      ))}
+
+      <button
+        type="button"
+        className="btn btn-outline btn-sm"
+        onClick={() => setRows((xs) => [...xs, { name: "" }])}
+      >
+        Add another subject
+      </button>
+
+      {act.error && <p className="form-status" data-state="error" role="alert">{act.error}</p>}
+      {act.message && <p className="form-status" data-state="success" role="status">{act.message}</p>}
+
+      <button type="submit" className="btn btn-primary" disabled={act.busy}>
+        {act.busy ? "Saving…" : "Save subjects"}
+      </button>
+    </form>
+  );
+}
+
+// --- Results ----------------------------------------------------------------
+
+function Results({ term }) {
+  const [students, setStudents] = useState(null);
+  const [chosen, setChosen] = useState("");
+  const [sheet, setSheet] = useState(null);
+  const [scores, setScores] = useState({});
+  const [comment, setComment] = useState("");
+  const act = useAction();
+
+  useEffect(() => {
+    api("/api/staff/students", { method: "GET" })
+      .then((d) => setStudents(d.students))
+      .catch((e) => act.setError(e.message));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Load one pupil's sheet whenever the pupil or term changes.
+  useEffect(() => {
+    if (!chosen) {
+      setSheet(null);
+      return;
+    }
+    setSheet(null);
+    act.setMessage("");
+    api(`/api/staff/results?term=${term}&student=${chosen}`, { method: "GET" })
+      .then((d) => {
+        setSheet(d);
+        const initial = {};
+        for (const s of d.subjects) {
+          const saved = d.result?.subjects?.[s.id];
+          initial[s.id] = {
+            ca1: saved?.ca1 ?? "",
+            ca2: saved?.ca2 ?? "",
+            exam: saved?.exam ?? "",
+          };
+        }
+        setScores(initial);
+        setComment(d.result?.comment || "");
+      })
+      .catch((e) => act.setError(e.message));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chosen, term]);
+
+  if (!students) return <Loading what="Loading your pupils" />;
+
+  if (!students.length) {
+    return <Notice kind="warn">There are no pupils in your classroom yet.</Notice>;
+  }
+
+  async function save(e) {
+    e.preventDefault();
+    await act.run(
+      () => api("/api/staff/results", { method: "PUT", body: { term, student: chosen, scores, comment } }),
+      "Result saved."
+    );
+  }
+
+  const index = students.findIndex((s) => s.uid === chosen);
+  const next = index >= 0 && index < students.length - 1 ? students[index + 1] : null;
+
+  return (
+    <>
+      <div className="field portal-termpick">
+        <label htmlFor="student">Pupil</label>
+        <select id="student" value={chosen} onChange={(e) => setChosen(e.target.value)}>
+          <option value="">Choose a pupil…</option>
+          {students.map((s) => (
+            <option key={s.uid} value={s.uid}>{s.name || s.email}</option>
+          ))}
+        </select>
+        <span className="field-note">
+          {students.length} {students.length === 1 ? "pupil" : "pupils"} in your classroom.
+          Upload one at a time.
+        </span>
+      </div>
+
+      {act.error && <Notice kind="error">{act.error}</Notice>}
+
+      {chosen && !sheet && <Loading what="Loading result" />}
+
+      {sheet && (
+        <form className="form" onSubmit={save} noValidate>
+          <h2>{sheet.student.name || sheet.student.email} &middot; {term} term</h2>
+
+          {sheet.subjects.length === 0 ? (
+            <Notice kind="warn">
+              Add this term&rsquo;s subjects on the Subjects tab first.
+            </Notice>
+          ) : (
+            <>
+              <div className="table-scroll">
+                <table className="table score-table">
+                  <thead>
+                    <tr>
+                      <th>Subject</th>
+                      <th>1st CA <span className="muted">/{MAX_SCORES.ca1}</span></th>
+                      <th>2nd CA <span className="muted">/{MAX_SCORES.ca2}</span></th>
+                      <th>Exam <span className="muted">/{MAX_SCORES.exam}</span></th>
+                      <th>Total</th>
+                      <th>Grade</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sheet.subjects.map((s) => {
+                      const row = scores[s.id] || {};
+                      const filled = row.ca1 !== "" || row.ca2 !== "" || row.exam !== "";
+                      const total = scoreTotal(row);
+                      return (
+                        <tr key={s.id}>
+                          <th scope="row">{s.name}</th>
+                          {["ca1", "ca2", "exam"].map((k) => (
+                            <td key={k}>
+                              <input
+                                type="number"
+                                min="0"
+                                max={MAX_SCORES[k]}
+                                step="0.5"
+                                inputMode="decimal"
+                                aria-label={`${s.name} ${k}`}
+                                value={row[k] ?? ""}
+                                onChange={(e) =>
+                                  setScores((x) => ({ ...x, [s.id]: { ...x[s.id], [k]: e.target.value } }))
+                                }
+                              />
+                            </td>
+                          ))}
+                          <td><strong>{filled ? total : "—"}</strong></td>
+                          <td>{filled ? gradeFor(total).grade : "—"}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="field">
+                <label htmlFor="comment">Teacher&rsquo;s comment <span className="hint">(optional)</span></label>
+                <textarea
+                  id="comment"
+                  rows={3}
+                  maxLength={600}
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                />
+              </div>
+
+              {act.message && <p className="form-status" data-state="success" role="status">{act.message}</p>}
+
+              <div className="panel-actions">
+                <button type="submit" className="btn btn-primary" disabled={act.busy}>
+                  {act.busy ? "Saving…" : sheet.result ? "Update result" : "Save result"}
+                </button>
+                {next && (
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    disabled={act.busy}
+                    onClick={async () => {
+                      const out = await act.run(
+                        () => api("/api/staff/results", { method: "PUT", body: { term, student: chosen, scores, comment } }),
+                        "Result saved."
+                      );
+                      if (out) setChosen(next.uid);
+                    }}
+                  >
+                    Save and next pupil
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </form>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,442 @@
+"use client";
+
+// One person, everything about them. Students: bio data, class, every result,
+// PINs. Staff: classroom. Everyone: reset password, disable.
+
+import { useEffect, useState, use } from "react";
+import Link from "next/link";
+import { api } from "@/lib/firebase";
+import { usePortal, PortalShell, Loading, Notice, useAction } from "@/components/portal/PortalShell";
+import ResultSheet from "@/components/portal/ResultSheet";
+import { CLASSES, GRADUATED, MAX_SCORES, classroomId, classroomLabel, assignableSessions } from "@/lib/academic";
+import { site } from "@/lib/site";
+
+export default function AdminUser({ params }) {
+  const { uid } = use(params);
+  const { me, loading, error } = usePortal("admin");
+  const [user, setUser] = useState(null);
+  const [loadError, setLoadError] = useState("");
+  const [password, setPassword] = useState(null);
+  const act = useAction();
+
+  async function load() {
+    try {
+      const data = await api(`/api/admin/users/${uid}`, { method: "GET" });
+      setUser(data.user);
+    } catch (err) {
+      setLoadError(err.message);
+    }
+  }
+
+  useEffect(() => {
+    if (me?.role === "admin") load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me?.role, uid]);
+
+  async function patch(body, message) {
+    const out = await act.run(
+      () => api(`/api/admin/users/${uid}`, { method: "PATCH", body }),
+      message
+    );
+    if (out) load();
+  }
+
+  async function resetPassword() {
+    if (!confirm("Issue a new password? The old one will stop working straight away.")) return;
+    setPassword(null);
+    const out = await act.run(() =>
+      api(`/api/admin/users/${uid}`, { body: { action: "reset-password" } })
+    );
+    if (out) setPassword(out.password);
+  }
+
+  if (loading) return <section className="section"><div className="wrap"><Loading /></div></section>;
+  if (error) return <section className="section"><div className="wrap"><Notice kind="error">{error}</Notice></div></section>;
+
+  const isStudent = user?.role === "student";
+  const isStaff = user?.role === "staff";
+  const teachable = CLASSES.filter((c) => c !== GRADUATED);
+  const sessions = assignableSessions();
+  const title = user
+    ? (isStudent ? user.student?.bio?.fullName : user.name) || user.email
+    : "Loading…";
+
+  return (
+    <PortalShell me={me} title={title} subtitle={user?.email}>
+      <p className="portal-back"><Link href="/portal/admin">&larr; Back to dashboard</Link></p>
+      <Notice kind="error">{loadError}</Notice>
+      <Notice kind="error">{act.error}</Notice>
+      <Notice kind="success">{act.message}</Notice>
+
+      {!user ? (
+        <Loading />
+      ) : (
+        <div className="portal-stack">
+          <section className="panel">
+            <h2>Account</h2>
+            <dl className="details">
+              <dt>Type</dt>
+              <dd>{isStudent ? "Student / parent" : isStaff ? "Staff" : "Administrator"}</dd>
+              <dt>Email</dt>
+              <dd>{user.email}</dd>
+              <dt>Created</dt>
+              <dd>{user.createdAt ? new Date(user.createdAt).toLocaleDateString("en-GB") : "—"}</dd>
+              <dt>Status</dt>
+              <dd>{user.disabled ? "Disabled" : "Active"}</dd>
+            </dl>
+            <div className="panel-actions">
+              {user.role !== "admin" && (
+                <button type="button" className="btn btn-outline btn-sm" onClick={resetPassword} disabled={act.busy}>
+                  Reset password
+                </button>
+              )}
+              {user.role !== "admin" && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  disabled={act.busy}
+                  onClick={() =>
+                    patch(
+                      { disabled: !user.disabled },
+                      user.disabled ? "Account enabled." : "Account disabled."
+                    )
+                  }
+                >
+                  {user.disabled ? "Enable account" : "Disable account"}
+                </button>
+              )}
+            </div>
+            {password && (
+              <div className="credential-card">
+                <p>New password, shown only once:</p>
+                <code className="credential">{password}</code>
+              </div>
+            )}
+          </section>
+
+          {isStaff && (
+            <section className="panel">
+              <h2>Classroom</h2>
+              <p className="field-note">
+                Changing this takes effect at once: the staff member loses access to their
+                former pupils and can only enter results for the new class.
+              </p>
+              <form
+                className="inline-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const v = new FormData(e.currentTarget).get("classroom");
+                  patch({ classroom: v || null }, "Classroom updated.");
+                }}
+              >
+                <div className="field">
+                  <label htmlFor="classroom">Currently taking</label>
+                  <select id="classroom" name="classroom" defaultValue={user.staff?.classroom || ""} key={user.staff?.classroom || "none"}>
+                    <option value="">Not assigned</option>
+                    {site.campuses.map((c) =>
+                      teachable.map((cls) => (
+                        <option key={`${cls}-${c.id}`} value={classroomId(cls, c.id)}>
+                          {cls} — {c.state}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
+                <button type="submit" className="btn btn-primary btn-sm" disabled={act.busy}>Save</button>
+              </form>
+              <p className="field-note">
+                Now: {user.staff?.classroom ? classroomLabel(user.staff.classroom, site.campuses) : "not assigned"}
+              </p>
+            </section>
+          )}
+
+          {isStudent && (
+            <>
+              <section className="panel">
+                <h2>Class and campus</h2>
+                <p className="field-note">
+                  Currently <strong>{user.placement?.class || "—"}</strong> at{" "}
+                  {site.campuses.find((c) => c.id === user.student?.campus)?.name || "—"}.
+                  The class moves up by itself every 1 September, through to Graduated.
+                </p>
+                <form
+                  className="inline-form"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const f = Object.fromEntries(new FormData(e.currentTarget).entries());
+                    const body = {};
+                    if (f.class !== user.placement?.class || f.classSession !== sessions[0]) {
+                      body.class = f.class;
+                      body.classSession = f.classSession;
+                    }
+                    if (f.campus !== user.student?.campus) body.campus = f.campus;
+                    if (!Object.keys(body).length) return;
+                    patch(body, "Class and campus updated.");
+                  }}
+                  key={`${user.placement?.class}-${user.student?.campus}-${user.baseline?.session}`}
+                >
+                  <div className="field">
+                    <label htmlFor="class">Class</label>
+                    <select id="class" name="class" defaultValue={user.placement?.class || "KG 1"}>
+                      {CLASSES.map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="classSession">For session</label>
+                    <select id="classSession" name="classSession" defaultValue={sessions[0]}>
+                      {sessions.map((s, i) => (
+                        <option key={s} value={s}>{s}{i === 0 ? " (current)" : " (next)"}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="campus">Campus</label>
+                    <select id="campus" name="campus" defaultValue={user.student?.campus}>
+                      {site.campuses.map((c) => <option key={c.id} value={c.id}>{c.state}</option>)}
+                    </select>
+                  </div>
+                  <button type="submit" className="btn btn-primary btn-sm" disabled={act.busy}>Save</button>
+                </form>
+                {user.baseline?.session && user.baseline.session !== sessions[0] && (
+                  <p className="field-note">
+                    Already placed in <strong>{user.baseline.class}</strong> for the{" "}
+                    {user.baseline.session} session.
+                  </p>
+                )}
+              </section>
+
+              <BioPanel user={user} onSave={(bio) => patch({ bio }, "Bio data saved.")} busy={act.busy} />
+
+              <section className="panel">
+                <h2>Result-checker PINs</h2>
+                {user.pins?.length ? (
+                  <ul className="plain-list">
+                    {user.pins.map((p) => (
+                      <li key={p.session}>
+                        <strong>{p.session}</strong> — bought{" "}
+                        {p.issuedAt ? new Date(p.issuedAt).toLocaleDateString("en-GB") : ""}
+                        {p.amount ? ` for ₦${Number(p.amount).toLocaleString()}` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="muted">No PINs bought yet.</p>
+                )}
+              </section>
+
+              <section className="panel">
+                <h2>Results</h2>
+                <p className="field-note">
+                  Staff can only enter results for the current session. Use Correct to fix a
+                  result from any session.
+                </p>
+                {user.results?.length ? (
+                  user.results.map((r) => (
+                    <ResultBlock
+                      key={`${r.session}-${r.term}`}
+                      uid={uid}
+                      result={r}
+                      name={user.student?.bio?.fullName}
+                      onSaved={load}
+                    />
+                  ))
+                ) : (
+                  <p className="muted">No results recorded yet.</p>
+                )}
+              </section>
+            </>
+          )}
+        </div>
+      )}
+    </PortalShell>
+  );
+}
+
+function ResultBlock({ uid, result, name, onSaved }) {
+  const [editing, setEditing] = useState(false);
+  const entries = Object.entries(result.subjects || {})
+    .map(([id, s]) => ({ id, ...s }))
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const [rows, setRows] = useState(entries);
+  const [comment, setComment] = useState(result.comment || "");
+  const act = useAction();
+
+  function begin() {
+    setRows(entries);
+    setComment(result.comment || "");
+    setEditing(true);
+  }
+
+  async function save(e) {
+    e.preventDefault();
+    const subjects = rows.map((r, i) => ({ id: r.id, name: r.name, order: i }));
+    const scores = Object.fromEntries(
+      rows.map((r) => [r.id, { ca1: r.ca1 ?? "", ca2: r.ca2 ?? "", exam: r.exam ?? "" }])
+    );
+    const out = await act.run(() =>
+      api("/api/admin/results", {
+        method: "PUT",
+        body: { uid, session: result.session, term: result.term, subjects, scores, comment },
+      })
+    );
+    if (out) {
+      setEditing(false);
+      onSaved?.();
+    }
+  }
+
+  const set = (i, k, v) => setRows((xs) => xs.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+
+  if (!editing) {
+    return (
+      <div>
+        <ResultSheet session={result.session} term={result.term} name={name} result={result} />
+        <p className="muted result-by">
+          Last saved by {result.updatedBy || "—"}
+          {result.updatedAt ? `, ${new Date(result.updatedAt).toLocaleString("en-GB")}` : ""}
+        </p>
+        <div className="panel-actions">
+          <button type="button" className="btn btn-outline btn-sm" onClick={begin}>Correct this result</button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <form className="result-sheet" onSubmit={save} noValidate>
+      <h3>Correcting {result.term} term, {result.session}</h3>
+      <p className="field-note">Clear all three scores of a subject to remove it from this sheet.</p>
+      <div className="table-scroll">
+        <table className="table score-table">
+          <thead>
+            <tr>
+              <th>Subject</th>
+              <th>1st CA <span className="muted">/{MAX_SCORES.ca1}</span></th>
+              <th>2nd CA <span className="muted">/{MAX_SCORES.ca2}</span></th>
+              <th>Exam <span className="muted">/{MAX_SCORES.exam}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={r.id}>
+                <td>
+                  <input
+                    type="text"
+                    className="subject-input"
+                    aria-label="Subject name"
+                    value={r.name}
+                    onChange={(e) => set(i, "name", e.target.value)}
+                  />
+                </td>
+                {["ca1", "ca2", "exam"].map((k) => (
+                  <td key={k}>
+                    <input
+                      type="number"
+                      min="0"
+                      max={MAX_SCORES[k]}
+                      step="0.5"
+                      aria-label={`${r.name} ${k}`}
+                      value={r[k] ?? ""}
+                      onChange={(e) => set(i, k, e.target.value)}
+                    />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <button
+        type="button"
+        className="btn btn-outline btn-sm"
+        onClick={() =>
+          setRows((xs) => [...xs, { id: `new${Date.now()}`, name: "", ca1: "", ca2: "", exam: "" }])
+        }
+      >
+        Add a subject
+      </button>
+      <div className="field">
+        <label htmlFor={`comment-${result.session}-${result.term}`}>Teacher&rsquo;s comment</label>
+        <textarea
+          id={`comment-${result.session}-${result.term}`}
+          rows={3}
+          maxLength={600}
+          value={comment}
+          onChange={(e) => setComment(e.target.value)}
+        />
+      </div>
+      {act.error && <p className="form-status" data-state="error" role="alert">{act.error}</p>}
+      <div className="panel-actions">
+        <button type="submit" className="btn btn-primary btn-sm" disabled={act.busy}>
+          {act.busy ? "Saving…" : "Save correction"}
+        </button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(false)}>Cancel</button>
+      </div>
+    </form>
+  );
+}
+
+function BioPanel({ user, onSave, busy }) {
+  const [editing, setEditing] = useState(false);
+  const bio = user.student?.bio || {};
+  const fields = user.bioFields || [];
+
+  return (
+    <section className="panel">
+      <h2>Bio data</h2>
+      {!user.student?.bioComplete && (
+        <p className="notice notice-warn">The student has not completed their bio data yet.</p>
+      )}
+      {editing ? (
+        <form
+          className="form-plain"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSave(Object.fromEntries(new FormData(e.currentTarget).entries()));
+            setEditing(false);
+          }}
+        >
+          {fields.map((f) => (
+            <div className="field" key={f.id}>
+              <label htmlFor={`bio-${f.id}`}>{f.label}</label>
+              {f.type === "textarea" ? (
+                <textarea id={`bio-${f.id}`} name={f.id} defaultValue={bio[f.id] || ""} />
+              ) : (
+                <input id={`bio-${f.id}`} name={f.id} type={f.type} defaultValue={bio[f.id] || ""} />
+              )}
+            </div>
+          ))}
+          <div className="panel-actions">
+            <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>Save bio data</button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(false)}>Cancel</button>
+          </div>
+        </form>
+      ) : (
+        <>
+          <dl className="details">
+            {fields.map((f) => (
+              <div key={f.id} className="details-row">
+                <dt>{f.label}</dt>
+                <dd>{bio[f.id] || <span className="muted">—</span>}</dd>
+              </div>
+            ))}
+            {/* answers to fields that have since been removed */}
+            {Object.keys(bio)
+              .filter((k) => !fields.some((f) => f.id === k))
+              .map((k) => (
+                <div key={k} className="details-row">
+                  <dt>{k} <span className="muted">(removed field)</span></dt>
+                  <dd>{bio[k]}</dd>
+                </div>
+              ))}
+          </dl>
+          <div className="panel-actions">
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditing(true)}>
+              Edit bio data
+            </button>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

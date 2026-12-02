@@ -11,6 +11,8 @@ build/
 # env (Firebase keys live here — never commit)
 .env
 .env*.local
+*service-account*.json
+*firebase-adminsdk*.json
 
 # misc
 .DS_Store
