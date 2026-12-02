@@ -496,6 +496,55 @@ p { margin: 0; text-wrap: pretty; }
   }
 }
 
+/* Vision & mission */
+.pledges { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+.pledge {
+  background: var(--white);
+  border-left: 8px solid var(--gold);
+  border-radius: 0 var(--r-nursery) var(--r-nursery) 0;
+  padding: clamp(1.5rem, 3vw, 2.5rem);
+}
+.pledge-mission { border-left-color: var(--crest-blue); }
+.pledge-label {
+  display: block;
+  font-weight: 700;
+  font-size: var(--t-sm);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--orange-deep);
+  margin-bottom: 0.75rem;
+}
+.pledge p {
+  font-family: var(--display);
+  font-size: var(--t-xl);
+  line-height: 1.2;
+  color: var(--ink);
+}
+.pledge strong { color: var(--crest-blue); font-weight: 600; }
+@media (max-width: 760px) { .pledges { grid-template-columns: 1fr; } }
+
+/* Secondary school destinations */
+.destinations { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
+.destinations li {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  background: var(--paper);
+  border: 2px solid var(--line);
+  border-radius: var(--r-primary);
+  padding: 1rem 1.25rem;
+  font-weight: 700;
+  font-size: 1.0625rem;
+  color: var(--ink);
+}
+.destinations li::before {
+  content: "";
+  flex: none;
+  width: 0.75rem; height: 0.75rem;
+  background: var(--gold);
+  border-radius: 2px;
+}
+
 /* Campuses */
 .campuses { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
 .campus {

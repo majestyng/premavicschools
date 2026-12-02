@@ -17,10 +17,25 @@ export default function About() {
           <h1>A school built on one idea</h1>
           <p>
             That a child taught well and raised well becomes someone others look up to.
-            That idea has guided us for {yearsOpen()} years.
+            That idea has guided us for {yearsOpen()}+ years.
           </p>
         </div>
         <Ribbon below="var(--paper)" />
+      </section>
+
+      <section className="section section-wash">
+        <div className="wrap">
+          <div className="pledges">
+            <article className="pledge">
+              <span className="pledge-label">Vision statement</span>
+              <p>To build <strong>future leaders</strong> and nurture <strong>role models</strong>.</p>
+            </article>
+            <article className="pledge pledge-mission">
+              <span className="pledge-label">Mission statement</span>
+              <p>To become a <strong>leading school</strong> known for <strong>moral and academic excellence</strong>.</p>
+            </article>
+          </div>
+        </div>
       </section>
 
       <section className="section">
@@ -38,6 +53,17 @@ export default function About() {
               same curriculum to the same standard, and the first idea has not changed.
             </p>
 
+            <h2>A home away from home</h2>
+            <p>
+              We treat your ward as your entire world, a world that must not crash. Our
+              teachers are competent hands and mother figures, and every child is treated
+              equally, regardless of their parents&rsquo; status.
+            </p>
+            <p>
+              Our pupils are raised in the fear of God, in an atmosphere free of animosity and
+              foul language. Moral and academic excellence are the pivots of our operations.
+            </p>
+
             <h2>What we mean by role models</h2>
             <p>
               A role model is not the loudest child in the class or the one who always comes
@@ -50,19 +76,42 @@ export default function About() {
               other way round.
             </p>
 
+            <h2>Confident Stars, zero bullying</h2>
+            <p>
+              Our Stars, as we call our pupils, are imbued with confidence, self-esteem and a
+              passion for excellence. They speak boldly and politely, looking the person they
+              are talking to eyeball to eyeball.
+            </p>
+            <p>
+              That confidence comes from keeping their self-esteem intact: we do not shout at
+              children. Ours is a zero bully zone.
+            </p>
+
             <h2>How we teach</h2>
             <p>
-              We follow the Nigerian national curriculum and strengthen it where it matters most:
-              phonics-led reading in the early years, mental arithmetic throughout primary, and
-              computer studies and French from nursery upward. Lessons are hands-on, and teachers
-              are trained to notice the child who is quietly stuck.
+              We operate a blended curriculum that draws on the Nigerian and British curricula,
+              Montessori methods and Jolly Phonics: phonics-led reading in the early years, mental
+              arithmetic throughout primary, and computer studies and French from nursery upward.
+              Lessons are hands-on, and teachers are trained to notice the child who is quietly stuck.
+            </p>
+            <p>
+              We also teach beyond the subjects found in every school. Character matters, life
+              skills and current affairs are part of each child&rsquo;s week.
+            </p>
+
+            <h2>Where our pupils go next</h2>
+            <p>
+              Year in, year out, our pupils gain admission on merit into reputable secondary
+              schools within and outside Lagos: Federal Government Colleges, Navy Secondary
+              Schools, Command Secondary Schools, Model Colleges and standard private colleges.
             </p>
 
             <h2>Our promise to parents</h2>
             <p>
-              You will always know how your child is doing. You will get a report each term, an
-              open day each session, and a teacher who answers when you call. If something is
-              wrong, we would rather you heard it from us first.
+              By God&rsquo;s grace, we assure you of value for the money invested in your
+              child&rsquo;s education. You will always know how your child is doing: a report
+              each term, an open day each session, and a teacher who answers when you call. If
+              something is wrong, we would rather you heard it from us first.
             </p>
           </div>
 
@@ -70,8 +119,10 @@ export default function About() {
             <li className="fact"><strong>{yearsOpen()}+ years</strong><span>Teaching since {site.founded}</span></li>
             <li className="fact"><strong>Two campuses</strong><span>Abule-Egba, Lagos and Ota, Ogun State</span></li>
             <li className="fact"><strong>Ages 2 to 11</strong><span>Kindergarten, nursery and primary 1–6</span></li>
-            <li className="fact"><strong>Nigerian curriculum</strong><span>With phonics, French and computer studies</span></li>
-            <li className="fact"><strong>Small classes</strong><span>So every child is known by name</span></li>
+            <li className="fact"><strong>Blended curriculum</strong><span>Nigerian, British, Montessori and Jolly Phonics</span></li>
+            <li className="fact"><strong>Beyond the syllabus</strong><span>Character, life skills and current affairs</span></li>
+            <li className="fact"><strong>Zero bully zone</strong><span>No shouting, so self-esteem stays intact</span></li>
+            <li className="fact"><strong>Equal for all</strong><span>Every child treated the same, whatever their background</span></li>
           </ul>
         </div>
       </section>
