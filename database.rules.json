@@ -1,0 +1,18 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "enquiries": {
+      ".write": true,
+      "$id": {
+        ".validate": "newData.hasChildren(['name', 'phone', 'message', 'createdAt']) && newData.child('message').val().length < 2000"
+      }
+    },
+    "applications": {
+      ".write": true,
+      "$id": {
+        ".validate": "newData.hasChildren(['parentName', 'phone', 'childName', 'stage', 'campus', 'createdAt'])"
+      }
+    }
+  }
+}
