@@ -9,7 +9,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { api, signIn } from "@/lib/firebase";
-import { usePortal, PortalShell, Loading, Notice, HOME_FOR } from "@/components/portal/PortalShell";
+import { usePortal, PortalShell, PortalMessage, Loading, Notice, HOME_FOR } from "@/components/portal/PortalShell";
 
 export default function Account() {
   const { me, loading, error, refresh } = usePortal();
@@ -50,7 +50,7 @@ export default function Account() {
   }
 
   if (loading) return <section className="section"><div className="wrap"><Loading /></div></section>;
-  if (error) return <section className="section"><div className="wrap"><Notice kind="error">{error}</Notice></div></section>;
+  if (error) return <PortalMessage kind="error">{error}</PortalMessage>;
 
   const forced = me?.mustChangePassword;
 

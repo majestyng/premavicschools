@@ -72,7 +72,6 @@ export function usePortal(expectedRole) {
 }
 
 export function PortalShell({ title, subtitle, me, children, nav }) {
-  const router = useRouter();
   return (
     <div className="portal">
       <div className="wrap">
@@ -90,16 +89,7 @@ export function PortalShell({ title, subtitle, me, children, nav }) {
           <div className="portal-actions">
             {me?.email && <span className="portal-who">{me.email}</span>}
             <Link href="/portal/account" className="btn btn-outline btn-sm">My account</Link>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={async () => {
-                await signOut();
-                router.replace("/portal");
-              }}
-            >
-              Sign out
-            </button>
+            <LogOutButton />
           </div>
         </header>
 
@@ -114,6 +104,40 @@ export function PortalShell({ title, subtitle, me, children, nav }) {
         {children}
       </div>
     </div>
+  );
+}
+
+export function LogOutButton({ className = "btn btn-logout btn-sm" }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      type="button"
+      className={className}
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        await signOut();
+        router.replace("/portal");
+      }}
+    >
+      {busy ? "Logging out…" : "Log out"}
+    </button>
+  );
+}
+
+/**
+ * Full-page message for when a dashboard can't load (an error, or the portal
+ * locked). Still offers Log out, so nobody is stuck signed in.
+ */
+export function PortalMessage({ kind = "info", children }) {
+  return (
+    <section className="section">
+      <div className="wrap">
+        <Notice kind={kind}>{children}</Notice>
+        <LogOutButton />
+      </div>
+    </section>
   );
 }
 

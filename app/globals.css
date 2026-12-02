@@ -137,6 +137,11 @@ p { margin: 0; text-wrap: pretty; }
 .btn-outline { border-color: var(--crest-blue); color: var(--crest-blue); background: transparent; }
 .btn-outline:hover { background: var(--blue-wash); }
 
+/* Log out: visible on the portal's light background, unlike .btn-ghost,
+   which is white-on-dark for the hero and call-to-action bands. */
+.btn-logout { border-color: var(--orange-deep); color: var(--orange-deep); background: var(--white); }
+.btn-logout:hover { background: #fde8e1; }
+
 /* --------------------------------------------------------------------------
    Header
    -------------------------------------------------------------------------- */

@@ -5,7 +5,7 @@
 import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import { api } from "@/lib/firebase";
-import { usePortal, PortalShell, Loading, Notice, useAction } from "@/components/portal/PortalShell";
+import { usePortal, PortalShell, PortalMessage, Loading, Notice, useAction } from "@/components/portal/PortalShell";
 import { CLASSES, GRADUATED, classroomId, classroomLabel, assignableSessions } from "@/lib/academic";
 import { site } from "@/lib/site";
 
@@ -35,7 +35,7 @@ export default function AdminDashboard() {
   }, [me?.role]);
 
   if (loading) return <section className="section"><div className="wrap"><Loading /></div></section>;
-  if (error) return <section className="section"><div className="wrap"><Notice kind="error">{error}</Notice></div></section>;
+  if (error) return <PortalMessage kind="error">{error}</PortalMessage>;
 
   return (
     <PortalShell

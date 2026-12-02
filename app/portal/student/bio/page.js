@@ -5,7 +5,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/firebase";
-import { usePortal, PortalShell, Loading, Notice, useAction } from "@/components/portal/PortalShell";
+import { usePortal, PortalShell, PortalMessage, Loading, Notice, useAction } from "@/components/portal/PortalShell";
 
 export default function StudentBio() {
   const router = useRouter();
@@ -17,7 +17,7 @@ export default function StudentBio() {
   }, [me?.bioComplete, router]);
 
   if (loading) return <section className="section"><div className="wrap"><Loading /></div></section>;
-  if (error) return <section className="section"><div className="wrap"><Notice kind="error">{error}</Notice></div></section>;
+  if (error) return <PortalMessage kind="error">{error}</PortalMessage>;
   if (me?.bioComplete) return null;
 
   async function onSubmit(e) {

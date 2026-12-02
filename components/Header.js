@@ -2,13 +2,24 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { site, telHref, formatPhone } from "@/lib/site";
+import { watchUser, signOut } from "@/lib/firebase";
 
 export default function Header() {
   const pathname = usePathname();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
+
+  // Know whether someone is signed in, so the menu can offer Log out.
+  useEffect(() => watchUser((u) => setSignedIn(Boolean(u))), []);
+
+  async function logOut() {
+    await signOut();
+    router.replace("/portal");
+  }
 
   // close the mobile menu after navigating
   useEffect(() => setOpen(false), [pathname]);
@@ -70,9 +81,20 @@ export default function Header() {
                 </li>
               ))}
             </ul>
-            <Link href="/portal" className="btn btn-outline">
-              Portal
-            </Link>
+            {signedIn ? (
+              <>
+                <Link href="/portal" className="btn btn-outline">
+                  My portal
+                </Link>
+                <button type="button" className="btn btn-logout" onClick={logOut}>
+                  Log out
+                </button>
+              </>
+            ) : (
+              <Link href="/portal" className="btn btn-outline">
+                Portal
+              </Link>
+            )}
             <Link href="/admissions#apply" className="btn btn-primary">
               Apply now
             </Link>

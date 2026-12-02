@@ -6,7 +6,7 @@
 import { useEffect, useState, use } from "react";
 import Link from "next/link";
 import { api } from "@/lib/firebase";
-import { usePortal, PortalShell, Loading, Notice, useAction } from "@/components/portal/PortalShell";
+import { usePortal, PortalShell, PortalMessage, Loading, Notice, useAction } from "@/components/portal/PortalShell";
 import ResultSheet from "@/components/portal/ResultSheet";
 import { CLASSES, GRADUATED, MAX_SCORES, classroomId, classroomLabel, assignableSessions } from "@/lib/academic";
 import { site } from "@/lib/site";
@@ -51,7 +51,7 @@ export default function AdminUser({ params }) {
   }
 
   if (loading) return <section className="section"><div className="wrap"><Loading /></div></section>;
-  if (error) return <section className="section"><div className="wrap"><Notice kind="error">{error}</Notice></div></section>;
+  if (error) return <PortalMessage kind="error">{error}</PortalMessage>;
 
   const isStudent = user?.role === "student";
   const isStaff = user?.role === "staff";
