@@ -3,6 +3,7 @@
 //   PATCH  — change a student's class or campus, a staff member's classroom,
 //            or enable/disable the account.
 //   POST   — { action: "reset-password" } issues a new random password.
+//   DELETE — remove the account and everything belonging to it.
 
 import {
   route,
@@ -12,7 +13,7 @@ import {
   ApiError,
   generatePassword,
 } from "@/lib/server/api";
-import { adminAuth, read, update } from "@/lib/server/firebase-admin";
+import { adminAuth, read, update, remove } from "@/lib/server/firebase-admin";
 import {
   isCampus,
   isClass,
@@ -170,4 +171,85 @@ export const POST = route(async (request, { params }) => {
   await audit(admin.email, "reset-password", { uid });
 
   return ok({ password, note: "Give this password to the user. It is shown only once." });
+});
+
+/**
+ * Delete an account for good: the sign-in itself, the account record, and
+ * everything filed under the person — bio data, results in every session,
+ * PINs, subject lists they own.
+ *
+ * Administrators cannot be deleted here. The portal seeds exactly two of
+ * them, and an admin who could delete admins could lock everyone out of the
+ * school's own records.
+ *
+ * The caller must send the account's own email address back to us, so a
+ * mis-click on the wrong row cannot wipe a pupil's results.
+ */
+export const DELETE = route(async (request, { params }) => {
+  const admin = await callerWithRole(request, "admin");
+  const { uid } = await params;
+  const user = await load(uid);
+  const data = await body(request);
+
+  if (user.role === "admin") {
+    throw new ApiError("Administrator accounts cannot be deleted here.", 403);
+  }
+  if (uid === admin.uid) {
+    throw new ApiError("You cannot delete your own account.", 403);
+  }
+
+  const typed = String(data.confirmEmail ?? "").trim().toLowerCase();
+  if (!typed || typed !== String(user.email ?? "").trim().toLowerCase()) {
+    throw new ApiError(
+      "Type the account's email address exactly to confirm the deletion.",
+      400
+    );
+  }
+
+  // What we are about to destroy, kept in the audit trail. Results are the
+  // only thing here that cannot be rebuilt from anywhere else.
+  const summary = { email: user.email, role: user.role, name: user.name || null, results: 0 };
+
+  if (user.role === "student") {
+    const all = (await read("results")) || {};
+    for (const [sKey, terms] of Object.entries(all)) {
+      for (const [term, byStudent] of Object.entries(terms || {})) {
+        if (byStudent?.[uid]) {
+          await remove(`results/${sKey}/${term}/${uid}`);
+          summary.results += 1;
+        }
+      }
+    }
+    const pins = (await read("pins")) || {};
+    for (const [sKey, byStudent] of Object.entries(pins)) {
+      if (byStudent?.[uid]) await remove(`pins/${sKey}/${uid}`);
+    }
+    await remove(`pinAttempts/${uid}`);
+    await remove(`students/${uid}`);
+  }
+
+  if (user.role === "staff") {
+    // Subjects belong to a classroom, not to the teacher, so the next member
+    // of staff keeps them. Only the staff record goes.
+    await remove(`staff/${uid}`);
+  }
+
+  // The account record last: while it exists the user still resolves, and if
+  // anything above fails we have not left a half-deleted person signed in.
+  await remove(`users/${uid}`);
+
+  try {
+    await adminAuth().deleteUser(uid);
+  } catch (err) {
+    // Already gone from Auth (a half-finished earlier delete) is fine; the
+    // database side is what makes the account usable.
+    if (err?.code !== "auth/user-not-found") throw err;
+  }
+
+  await audit(admin.email, "delete-user", { uid, ...summary });
+
+  return ok({
+    deleted: { uid, ...summary },
+    note: `${user.email} has been deleted. This cannot be undone.`,
+  });
 });

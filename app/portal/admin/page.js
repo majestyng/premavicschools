@@ -22,6 +22,17 @@ export default function AdminDashboard() {
   const [tab, setTab] = useState("people");
   const [users, setUsers] = useState(null);
   const [loadError, setLoadError] = useState("");
+  const [deleted, setDeleted] = useState("");
+
+  // Back from deleting someone: say so once, then tidy the address bar.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const who = params.get("deleted");
+    if (who) {
+      setDeleted(who);
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, []);
 
   async function loadUsers() {
     try {
@@ -56,6 +67,7 @@ export default function AdminDashboard() {
       ))}
     >
       <Notice kind="error">{loadError}</Notice>
+      {deleted && <Notice kind="success">{deleted} has been deleted.</Notice>}
       {tab === "people" && <People users={users} reload={loadUsers} />}
       {tab === "create" && <CreateAccount onCreated={loadUsers} />}
       {tab === "settings" && <Settings />}

@@ -142,6 +142,12 @@ p { margin: 0; text-wrap: pretty; }
 .btn-logout { border-color: var(--orange-deep); color: var(--orange-deep); background: var(--white); }
 .btn-logout:hover { background: #fde8e1; }
 
+/* Destructive actions: deleting an account. Red enough to give pause,
+   still the same button shape as everything else. */
+.btn-danger { border-color: #a8240c; color: var(--white); background: #c1290e; }
+.btn-danger:hover { background: #a8240c; }
+.btn-danger:disabled { background: #e0b4a9; border-color: #e0b4a9; cursor: not-allowed; }
+
 /* --------------------------------------------------------------------------
    Header
    -------------------------------------------------------------------------- */
@@ -1028,3 +1034,7 @@ p { margin: 0; text-wrap: pretty; }
 
 .sitemap-more { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
 .sitemap-more h2 { font-size: var(--t-lg); color: var(--crest-blue); margin-bottom: 0.5rem; }
+
+/* A panel for something irreversible, set apart from the rest of the page. */
+.panel-danger { border-color: #e9b7a9; background: #fffaf8; }
+.panel-danger > h2 { color: #8a2b0a; }

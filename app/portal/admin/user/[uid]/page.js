@@ -1,10 +1,11 @@
 "use client";
 
 // One person, everything about them. Students: bio data, class, every result,
-// PINs. Staff: classroom. Everyone: reset password, disable.
+// PINs. Staff: classroom. Everyone: reset password, disable, delete.
 
 import { useEffect, useState, use } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { api } from "@/lib/firebase";
 import { usePortal, PortalShell, PortalMessage, Loading, Notice, useAction } from "@/components/portal/PortalShell";
 import ResultSheet from "@/components/portal/ResultSheet";
@@ -246,9 +247,106 @@ export default function AdminUser({ params }) {
               </section>
             </>
           )}
+
+          {user.role !== "admin" && <DeletePanel user={user} uid={uid} />}
         </div>
       )}
     </PortalShell>
+  );
+}
+
+// --- Delete an account ------------------------------------------------------
+
+/**
+ * Deleting is permanent and takes a pupil's results with it, so the admin has
+ * to type the account's email address before the button does anything.
+ */
+function DeletePanel({ user, uid }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const act = useAction();
+
+  const matches = typed.trim().toLowerCase() === String(user.email).trim().toLowerCase();
+  const results = user.results?.length || 0;
+
+  async function onDelete(e) {
+    e.preventDefault();
+    const out = await act.run(() =>
+      api(`/api/admin/users/${uid}`, { method: "DELETE", body: { confirmEmail: typed } })
+    );
+    if (out) router.replace("/portal/admin?deleted=" + encodeURIComponent(user.email));
+  }
+
+  return (
+    <section className="panel panel-danger">
+      <h2>Delete this account</h2>
+      <p className="field-note">
+        {user.role === "student" ? (
+          <>
+            This removes the sign-in, the bio data and{" "}
+            {results ? (
+              <strong>
+                {results} {results === 1 ? "result" : "results"}
+              </strong>
+            ) : (
+              "any results"
+            )}{" "}
+            for every session, along with any result-checker PINs bought. It cannot be
+            undone. To keep the records but stop the sign-in, disable the account instead.
+          </>
+        ) : (
+          <>
+            This removes the sign-in and the staff record. Results this member of staff
+            uploaded stay with the pupils, and the classroom keeps its subject list for
+            whoever takes over. It cannot be undone. To stop the sign-in without deleting,
+            disable the account instead.
+          </>
+        )}
+      </p>
+
+      {!open ? (
+        <div className="panel-actions">
+          <button type="button" className="btn btn-danger btn-sm" onClick={() => setOpen(true)}>
+            Delete account…
+          </button>
+        </div>
+      ) : (
+        <form className="form-plain" onSubmit={onDelete} noValidate>
+          <div className="field">
+            <label htmlFor="confirm-email">
+              Type <strong>{user.email}</strong> to confirm
+            </label>
+            <input
+              id="confirm-email"
+              type="email"
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </div>
+          {act.error && <p className="form-status" data-state="error" role="alert">{act.error}</p>}
+          <div className="panel-actions">
+            <button type="submit" className="btn btn-danger" disabled={!matches || act.busy}>
+              {act.busy ? "Deleting…" : "Delete permanently"}
+            </button>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              disabled={act.busy}
+              onClick={() => {
+                setOpen(false);
+                setTyped("");
+                act.setError("");
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
   );
 }
 
