@@ -48,7 +48,7 @@
 *::before,
 *::after { box-sizing: border-box; }
 
-html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 6rem; }
 
 body {
   margin: 0;
@@ -1001,3 +1001,30 @@ p { margin: 0; text-wrap: pretty; }
   .panel { border: 0; padding: 0; }
   .result-sheet { border: 0; margin: 0; }
 }
+
+/* --------------------------------------------------------------------------
+   Sitemap page — the whole site as a tidy tree of links
+   -------------------------------------------------------------------------- */
+.sitemap { max-width: 56rem; }
+.sitemap-tree, .sitemap-tree ul { list-style: none; margin: 0; padding: 0; }
+.sitemap-tree ul { margin-left: 1.25rem; padding-left: 1.25rem; border-left: 2px solid var(--line); }
+.sitemap-tree li { margin: 0.9rem 0; }
+.sitemap-root > .sitemap-page .sitemap-title { color: var(--orange-deep); }
+
+.sitemap-page {
+  display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem;
+  text-decoration: none;
+}
+.sitemap-title { font-weight: 700; font-size: var(--t-lg); color: var(--crest-blue); }
+.sitemap-page:hover .sitemap-title { text-decoration: underline; }
+.sitemap-url { font-size: var(--t-sm); color: var(--muted); word-break: break-all; }
+.sitemap-note { margin: 0.15rem 0 0; color: var(--muted); font-size: var(--t-sm); }
+
+.sitemap-section {
+  display: inline-block; color: var(--ink); text-decoration: none;
+  border-bottom: 1px solid transparent; font-weight: 600;
+}
+.sitemap-section:hover { border-bottom-color: var(--gold); }
+
+.sitemap-more { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+.sitemap-more h2 { font-size: var(--t-lg); color: var(--crest-blue); margin-bottom: 0.5rem; }

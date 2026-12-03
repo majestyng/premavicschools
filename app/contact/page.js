@@ -25,7 +25,7 @@ export default function Contact() {
         <div className="wrap split">
           <div>
             <div className="contact-block">
-              <h2>Call us</h2>
+              <h2 id="call">Call us</h2>
               <ul className="contact-list">
                 {site.phones.map((p) => (
                   <li key={p}><a href={telHref(p)}>{formatPhone(p)}</a></li>
@@ -34,14 +34,14 @@ export default function Contact() {
             </div>
 
             <div className="contact-block">
-              <h2>Email</h2>
+              <h2 id="email-us">Email</h2>
               <ul className="contact-list">
                 <li><a href={`mailto:${site.email}`}>{site.email}</a></li>
               </ul>
             </div>
 
             <div className="contact-block">
-              <h2>Visit a campus</h2>
+              <h2 id="campuses">Visit a campus</h2>
               <div className="campuses" style={{ gridTemplateColumns: "1fr", gap: "1rem" }}>
                 {site.campuses.map((c) => (
                   <article className="campus" key={c.id}>

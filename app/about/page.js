@@ -41,7 +41,7 @@ export default function About() {
       <section className="section">
         <div className="wrap split">
           <div className="prose">
-            <h2>Our story</h2>
+            <h2 id="story">Our story</h2>
             <p>
               Premavic Schools opened its doors in {site.founded} with a handful of pupils
               and one classroom in Abule-Egba, Lagos. Parents came because they wanted
@@ -53,7 +53,7 @@ export default function About() {
               same curriculum to the same standard, and the first idea has not changed.
             </p>
 
-            <h2>A home away from home</h2>
+            <h2 id="home-away">A home away from home</h2>
             <p>
               We treat your ward as your entire world, a world that must not crash. Our
               teachers are competent hands and mother figures, and every child is treated
@@ -64,7 +64,7 @@ export default function About() {
               foul language. Moral and academic excellence are the pivots of our operations.
             </p>
 
-            <h2>What we mean by role models</h2>
+            <h2 id="role-models">What we mean by role models</h2>
             <p>
               A role model is not the loudest child in the class or the one who always comes
               first. It is the child who tells the truth when it costs something, who includes
@@ -76,7 +76,7 @@ export default function About() {
               other way round.
             </p>
 
-            <h2>Confident Stars, zero bullying</h2>
+            <h2 id="zero-bullying">Confident Stars, zero bullying</h2>
             <p>
               Our Stars, as we call our pupils, are imbued with confidence, self-esteem and a
               passion for excellence. They speak boldly and politely, looking the person they
@@ -87,7 +87,7 @@ export default function About() {
               children. Ours is a zero bully zone.
             </p>
 
-            <h2>How we teach</h2>
+            <h2 id="how-we-teach">How we teach</h2>
             <p>
               We operate a blended curriculum that draws on the Nigerian and British curricula,
               Montessori methods and Jolly Phonics: phonics-led reading in the early years, mental
@@ -99,14 +99,14 @@ export default function About() {
               skills and current affairs are part of each child&rsquo;s week.
             </p>
 
-            <h2>Where our pupils go next</h2>
+            <h2 id="where-next">Where our pupils go next</h2>
             <p>
               Year in, year out, our pupils gain admission on merit into reputable secondary
               schools within and outside Lagos: Federal Government Colleges, Navy Secondary
               Schools, Command Secondary Schools, Model Colleges and standard private colleges.
             </p>
 
-            <h2>Our promise to parents</h2>
+            <h2 id="promise">Our promise to parents</h2>
             <p>
               By God&rsquo;s grace, we assure you of value for the money invested in your
               child&rsquo;s education. You will always know how your child is doing: a report

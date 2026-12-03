@@ -34,7 +34,7 @@ export default function Admissions() {
         <div className="wrap split">
           <div>
             <div className="section-head" style={{ marginBottom: "2rem" }}>
-              <h2 style={{ fontSize: "var(--t-xl)", color: "var(--crest-blue)" }}>How admission works</h2>
+              <h2 id="how-it-works" style={{ fontSize: "var(--t-xl)", color: "var(--crest-blue)" }}>How admission works</h2>
             </div>
             <ol className="steps">
               {steps.map((s) => (

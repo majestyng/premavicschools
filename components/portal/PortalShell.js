@@ -15,6 +15,22 @@ export const HOME_FOR = {
 };
 
 /**
+ * The one page this user belongs on right now, in priority order: set your own
+ * password, then fill in bio data, then your dashboard.
+ *
+ * Every redirect in the portal asks this one function, so no two pages can
+ * disagree and bounce the user between them. A brand-new student has both a
+ * password to change and bio data to fill in, and two pages each insisting on
+ * their own step is what made the screen flash.
+ */
+export function requiredPath(me) {
+  if (!me) return "/portal";
+  if (me.mustChangePassword) return "/portal/account";
+  if (me.role === "student" && !me.bioComplete) return "/portal/student/bio";
+  return HOME_FOR[me.role] || "/portal";
+}
+
+/**
  * Guard a portal page.
  * usePortal("admin") -> { me, loading, error, refresh }
  * `me` is null until loaded; the hook redirects anyone who should not be here.
@@ -24,6 +40,9 @@ export function usePortal(expectedRole) {
   const [me, setMe] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  // True while a redirect is under way, so the page shows the loader instead of
+  // flashing content it is about to navigate away from.
+  const [leaving, setLeaving] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -31,21 +50,23 @@ export function usePortal(expectedRole) {
       setMe(data);
       setPortalHint({ uid: data.uid, role: data.role });
 
-      // A password still set by someone else is changed first: the server
-      // refuses every other route until it is.
-      if (data.mustChangePassword && window.location.pathname !== "/portal/account") {
-        router.replace("/portal/account");
+      const here = window.location.pathname;
+      const needed = requiredPath(data);
+      const pending = data.mustChangePassword || (data.role === "student" && !data.bioComplete);
+
+      // Something to do first, and we are not on the page for it.
+      if (pending && needed !== here) {
+        setLeaving(true);
+        router.replace(needed);
         return;
       }
-      if (expectedRole && data.role !== expectedRole) {
-        router.replace(HOME_FOR[data.role] || "/portal");
+      // Right role for this page? Nothing pending here, so `needed` is a dashboard.
+      if (!pending && expectedRole && data.role !== expectedRole) {
+        setLeaving(true);
+        router.replace(needed);
         return;
       }
-      // A student who has not filled in their bio data goes there first.
-      if (data.role === "student" && !data.bioComplete &&
-          window.location.pathname !== "/portal/student/bio") {
-        router.replace("/portal/student/bio");
-      }
+      setLeaving(false);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -70,7 +91,7 @@ export function usePortal(expectedRole) {
     return stop;
   }, [load, router]);
 
-  return { me, loading, error, refresh: load, setMe };
+  return { me, loading: loading || leaving, error, refresh: load, setMe };
 }
 
 export function PortalShell({ title, subtitle, me, children, nav }) {
