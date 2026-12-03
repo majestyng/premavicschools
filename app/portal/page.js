@@ -6,35 +6,58 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { signIn, watchUser, api, firebaseReady } from "@/lib/firebase";
+import { signIn, watchUser, api, firebaseReady, portalHint, setPortalHint } from "@/lib/firebase";
 import { HOME_FOR } from "@/components/portal/PortalShell";
+
+const destination = (me) =>
+  me.mustChangePassword
+    ? "/portal/account"
+    : me.role === "student" && !me.bioComplete
+      ? "/portal/student/bio"
+      : HOME_FOR[me.role] || "/portal";
 
 export default function SignIn() {
   const router = useRouter();
   const [state, setState] = useState("idle");
   const [error, setError] = useState("");
-  const [checking, setChecking] = useState(true);
+  // "checking" until Firebase says whether anyone is signed in. The page is
+  // pre-rendered in this state too, so the form never flashes up for someone
+  // who is about to be sent to their dashboard.
+  const [phase, setPhase] = useState("checking"); // checking | redirecting | form
 
-  // Already signed in? Go straight to the right dashboard.
   useEffect(() => {
     if (!firebaseReady) {
-      setChecking(false);
+      setPhase("form");
       return;
     }
+
+    // Signed in before on this device? Start loading the dashboard at once,
+    // while Firebase is still restoring the session.
+    const hint = portalHint();
+    if (hint?.role && HOME_FOR[hint.role]) router.prefetch(HOME_FOR[hint.role]);
+
     return watchUser(async (user) => {
       if (!user) {
-        setChecking(false);
+        setPortalHint(null);
+        setPhase("form");
         return;
       }
+      setPhase("redirecting");
+
+      // Same person as last time: go straight there. The dashboard does its
+      // own checks (password, bio data) and redirects again if it needs to.
+      if (hint?.uid === user.uid && HOME_FOR[hint.role]) {
+        router.replace(HOME_FOR[hint.role]);
+        return;
+      }
+
       try {
         const me = await api("/api/me", { method: "GET" });
-        router.replace(
-          me.role === "student" && !me.bioComplete
-            ? "/portal/student/bio"
-            : HOME_FOR[me.role] || "/portal"
-        );
-      } catch {
-        setChecking(false);
+        setPortalHint({ uid: me.uid, role: me.role });
+        router.replace(destination(me));
+      } catch (err) {
+        setError(err.message);
+        setPhase("form");
       }
     });
   }, [router]);
@@ -77,6 +100,20 @@ export default function SignIn() {
     );
   }
 
+  // Nothing of the sign-in page is shown until we know it is needed, so a
+  // signed-in user never sees it flash before their dashboard.
+  if (phase !== "form") {
+    return (
+      <section className="section">
+        <div className="wrap portal-narrow portal-waiting">
+          <p className="portal-loading" role="status">
+            {phase === "redirecting" ? "Opening your dashboard…" : "Checking your sign-in…"}
+          </p>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="section">
       <div className="wrap portal-narrow">
@@ -88,39 +125,35 @@ export default function SignIn() {
           the school office.
         </p>
 
-        {checking ? (
-          <p className="portal-loading" role="status">Checking your sign-in…</p>
-        ) : (
-          <form className="form" onSubmit={onSubmit} noValidate>
-            <h2>Your details</h2>
+        <form className="form" onSubmit={onSubmit} noValidate>
+          <h2>Your details</h2>
 
-            <div className="field">
-              <label htmlFor="email">Email address</label>
-              <input id="email" name="email" type="email" autoComplete="email" required />
-            </div>
+          <div className="field">
+            <label htmlFor="email">Email address</label>
+            <input id="email" name="email" type="email" autoComplete="email" required />
+          </div>
 
-            <div className="field">
-              <label htmlFor="password">Password</label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                required
-              />
-            </div>
+          <div className="field">
+            <label htmlFor="password">Password</label>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              required
+            />
+          </div>
 
-            {error && <p className="form-status" data-state="error" role="alert">{error}</p>}
+          {error && <p className="form-status" data-state="error" role="alert">{error}</p>}
 
-            <button type="submit" className="btn btn-primary" disabled={state === "sending"}>
-              {state === "sending" ? "Signing in…" : "Sign in"}
-            </button>
+          <button type="submit" className="btn btn-primary" disabled={state === "sending"}>
+            {state === "sending" ? "Signing in…" : "Sign in"}
+          </button>
 
-            <p className="field-note">
-              Forgotten your password? The school office can issue a new one.
-            </p>
-          </form>
-        )}
+          <p className="field-note">
+            Forgotten your password? The school office can issue a new one.
+          </p>
+        </form>
       </div>
     </section>
   );

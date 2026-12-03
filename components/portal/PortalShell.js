@@ -6,7 +6,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { watchUser, api, signOut, firebaseReady } from "@/lib/firebase";
+import { watchUser, api, signOut, firebaseReady, setPortalHint } from "@/lib/firebase";
 
 export const HOME_FOR = {
   admin: "/portal/admin",
@@ -29,6 +29,7 @@ export function usePortal(expectedRole) {
     try {
       const data = await api("/api/me", { method: "GET" });
       setMe(data);
+      setPortalHint({ uid: data.uid, role: data.role });
 
       // A password still set by someone else is changed first: the server
       // refuses every other route until it is.
@@ -60,6 +61,7 @@ export function usePortal(expectedRole) {
     }
     const stop = watchUser((user) => {
       if (!user) {
+        setPortalHint(null);
         router.replace("/portal");
         return;
       }
