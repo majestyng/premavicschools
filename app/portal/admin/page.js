@@ -6,6 +6,7 @@ import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import { api } from "@/lib/firebase";
 import { usePortal, PortalShell, PortalMessage, Loading, Notice, useAction } from "@/components/portal/PortalShell";
+import PasswordForm from "@/components/portal/PasswordForm";
 import { CLASSES, GRADUATED, classroomId, classroomLabel, assignableSessions } from "@/lib/academic";
 import { site } from "@/lib/site";
 
@@ -13,10 +14,11 @@ const TABS = [
   { id: "people", label: "People" },
   { id: "create", label: "Create account" },
   { id: "settings", label: "Settings" },
+  { id: "account", label: "My password" },
 ];
 
 export default function AdminDashboard() {
-  const { me, loading, error } = usePortal("admin");
+  const { me, loading, error, refresh } = usePortal("admin");
   const [tab, setTab] = useState("people");
   const [users, setUsers] = useState(null);
   const [loadError, setLoadError] = useState("");
@@ -57,6 +59,11 @@ export default function AdminDashboard() {
       {tab === "people" && <People users={users} reload={loadUsers} />}
       {tab === "create" && <CreateAccount onCreated={loadUsers} />}
       {tab === "settings" && <Settings />}
+      {tab === "account" && (
+        <div className="panel portal-narrow">
+          <PasswordForm me={me} onChanged={refresh} />
+        </div>
+      )}
     </PortalShell>
   );
 }

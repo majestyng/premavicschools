@@ -6,11 +6,12 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/firebase";
 import { usePortal, PortalShell, PortalMessage, Loading, Notice, useAction } from "@/components/portal/PortalShell";
+import PasswordForm from "@/components/portal/PasswordForm";
 import { TERMS, MAX_SCORES, classroomLabel, scoreTotal, gradeFor } from "@/lib/academic";
 import { site } from "@/lib/site";
 
 export default function StaffDashboard() {
-  const { me, loading, error } = usePortal("staff");
+  const { me, loading, error, refresh } = usePortal("staff");
   const [term, setTerm] = useState(TERMS[0].id);
   const [tab, setTab] = useState("subjects");
 
@@ -24,6 +25,9 @@ export default function StaffDashboard() {
           You have not been assigned a classroom yet. An administrator needs to do this
           before you can add subjects or upload results.
         </Notice>
+        <div className="panel portal-narrow">
+          <PasswordForm me={me} onChanged={refresh} />
+        </div>
       </PortalShell>
     );
   }
@@ -51,20 +55,36 @@ export default function StaffDashboard() {
           >
             Upload results
           </button>
+          <button
+            type="button"
+            className="portal-tab"
+            aria-current={tab === "account" ? "page" : undefined}
+            onClick={() => setTab("account")}
+          >
+            My password
+          </button>
         </>
       }
     >
-      <div className="field portal-termpick">
-        <label htmlFor="term">Term</label>
-        <select id="term" value={term} onChange={(e) => setTerm(e.target.value)}>
-          {TERMS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-        </select>
-        <span className="field-note">
-          Subjects and results are kept separately for each term and session.
-        </span>
-      </div>
+      {tab === "account" ? (
+        <div className="panel portal-narrow">
+          <PasswordForm me={me} onChanged={refresh} />
+        </div>
+      ) : (
+        <>
+          <div className="field portal-termpick">
+            <label htmlFor="term">Term</label>
+            <select id="term" value={term} onChange={(e) => setTerm(e.target.value)}>
+              {TERMS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+            </select>
+            <span className="field-note">
+              Subjects and results are kept separately for each term and session.
+            </span>
+          </div>
 
-      {tab === "subjects" ? <Subjects term={term} /> : <Results term={term} />}
+          {tab === "subjects" ? <Subjects term={term} /> : <Results term={term} />}
+        </>
+      )}
     </PortalShell>
   );
 }

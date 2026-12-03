@@ -90,7 +90,7 @@ export function PortalShell({ title, subtitle, me, children, nav }) {
           </div>
           <div className="portal-actions">
             {me?.email && <span className="portal-who">{me.email}</span>}
-            <Link href="/portal/account" className="btn btn-outline btn-sm">My account</Link>
+            <Link href="/portal/account" className="btn btn-outline btn-sm">Change password</Link>
             <LogOutButton />
           </div>
         </header>

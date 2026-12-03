@@ -7,11 +7,12 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/firebase";
 import { usePortal, PortalShell, PortalMessage, Loading, Notice, useAction } from "@/components/portal/PortalShell";
 import ResultSheet from "@/components/portal/ResultSheet";
+import PasswordForm from "@/components/portal/PasswordForm";
 import { TERMS, sessionOptions } from "@/lib/academic";
 import { site } from "@/lib/site";
 
 export default function StudentDashboard() {
-  const { me, loading, error } = usePortal("student");
+  const { me, loading, error, refresh } = usePortal("student");
 
   if (loading) return <section className="section"><div className="wrap"><Loading /></div></section>;
   if (error) return <PortalMessage kind="error">{error}</PortalMessage>;
@@ -29,6 +30,9 @@ export default function StudentDashboard() {
         <Pin me={me} />
         <CheckResult me={me} />
         <BioSummary me={me} />
+        <section className="panel" id="password">
+          <PasswordForm me={me} onChanged={refresh} />
+        </section>
       </div>
     </PortalShell>
   );
