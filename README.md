@@ -120,8 +120,25 @@ year is not promoted a second time on 1 September.
 access is checked against their current classroom on every request, so the moment an
 admin reassigns a teacher they lose access to their former pupils.
 
+## Adding gallery photos
+
+Photos live in the repository, so no Firebase Storage (and no Blaze plan) is
+needed. Each folder under `public/gallery/` becomes one album on `/gallery`:
+
+```
+public/gallery/
+  sports-day-2026/
+    01-relay-race.jpg
+    02-medals.jpg
+```
+
+Copy photos in, commit, push — Vercel rebuilds and the album appears. Titles and
+captions are taken from the folder and file names, and `album.json` /
+`captions.json` can override them. Full instructions, including the practical
+notes on file size, are in [`public/gallery/README.txt`](public/gallery/README.txt).
+
 ## Editing school details
 
-`lib/site.js` holds the name, motto, founding year, phone numbers, email and both
-campuses. `lib/academic.js` holds the class ladder, terms and grade boundaries.
-Change them there and every page follows.
+`lib/site.js` holds the name, motto, founding year, phone numbers, email, the
+navigation menu and both campuses. `lib/academic.js` holds the class ladder, terms
+and grade boundaries. Change them there and every page follows.
