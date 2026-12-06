@@ -1,11 +1,15 @@
 import Link from "next/link";
 import Ribbon from "@/components/Ribbon";
+import StructuredData from "@/components/StructuredData";
+import { pageMeta } from "@/lib/seo";
 
-export const metadata = {
+export const metadata = pageMeta({
+  path: "/programmes",
   title: "Programmes",
   description:
-    "Kindergarten (ages 2–3), nursery (ages 3–5) and primary 1–6 (ages 5–11) at Premavic Schools, following the Nigerian curriculum.",
-};
+    "Kindergarten (ages 2-3), nursery (ages 3-5) and primary 1-6 (ages 5-11) at Premavic Schools, on a blended Nigerian, British, Montessori and Jolly Phonics curriculum.",
+  keywords: ["Premavic Schools programmes", "kindergarten Abule Egba", "nursery school classes Lagos", "primary school curriculum Nigeria", "Montessori Jolly Phonics Lagos"],
+});
 
 const programmes = [
   {
@@ -73,9 +77,15 @@ const programmes = [
 export default function Programmes() {
   return (
     <>
+      <StructuredData
+        path="/programmes"
+        name="Programmes"
+        description={metadata.description}
+        trail={[{ name: "Programmes", path: "/programmes" }]}
+      />
       <section className="page-hero">
         <div className="wrap">
-          <p className="crumbs"><Link href="/">Home</Link> / Programmes</p>
+          <nav className="crumbs" aria-label="Breadcrumb"><Link href="/">Home</Link> / <span aria-current="page">Programmes</span></nav>
           <h1>What your child learns, stage by stage</h1>
           <p>
             Nine years of schooling in one place, from a two-year-old&rsquo;s first morning to a

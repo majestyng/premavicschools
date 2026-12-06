@@ -1,12 +1,16 @@
 import Link from "next/link";
 import Ribbon from "@/components/Ribbon";
 import ApplicationForm from "@/components/ApplicationForm";
+import StructuredData from "@/components/StructuredData";
+import { pageMeta } from "@/lib/seo";
 
-export const metadata = {
+export const metadata = pageMeta({
+  path: "/admissions",
   title: "Admissions",
   description:
-    "How to apply to Premavic Schools. Four simple steps from first enquiry to your child's first day. Admissions are open for the new session.",
-};
+    "How to apply to Premavic Schools in Abule-Egba, Lagos and Ota, Ogun State. Four simple steps from first enquiry to your child's first day. Admissions are open for the new session.",
+  keywords: ["Premavic Schools admission", "school admission Abule Egba", "nursery school admission Lagos", "primary school admission New Oko Oba", "apply to school Ota Ogun"],
+});
 
 const steps = [
   { title: "Get in touch", text: "Submit the form below, call us, or visit a campus. Tell us your child's age and the stage you have in mind." },
@@ -18,9 +22,15 @@ const steps = [
 export default function Admissions() {
   return (
     <>
+      <StructuredData
+        path="/admissions"
+        name="Admissions"
+        description={metadata.description}
+        trail={[{ name: "Admissions", path: "/admissions" }]}
+      />
       <section className="page-hero">
         <div className="wrap">
-          <p className="crumbs"><Link href="/">Home</Link> / Admissions</p>
+          <nav className="crumbs" aria-label="Breadcrumb"><Link href="/">Home</Link> / <span aria-current="page">Admissions</span></nav>
           <h1>Admissions are open</h1>
           <p>
             Joining Premavic takes four simple steps. Start whenever you&rsquo;re ready — there&rsquo;s

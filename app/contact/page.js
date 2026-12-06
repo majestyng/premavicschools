@@ -2,19 +2,29 @@ import Link from "next/link";
 import Ribbon from "@/components/Ribbon";
 import EnquiryForm from "@/components/EnquiryForm";
 import { site, telHref, formatPhone, mapHref } from "@/lib/site";
+import StructuredData from "@/components/StructuredData";
+import { pageMeta } from "@/lib/seo";
 
-export const metadata = {
-  title: "Contact",
+export const metadata = pageMeta({
+  path: "/contact",
+  title: "Contact us",
   description:
-    "Reach Premavic Schools by phone, email or in person. Campuses in Abule-Egba, Lagos and Ota, Ogun State. Book a visit or send an enquiry.",
-};
+    "Reach Premavic Schools by phone, email or in person. Campuses at 6 Sola Martins Street, New Oko Oba, Abule-Egba, Lagos and Ijaba-Powerline, Iyesi, Ota, Ogun State. Book a visit or send an enquiry.",
+  keywords: ["Premavic Schools contact", "Premavic Schools address", "school in New Oko Oba Abule Egba", "school Iyesi Ota Ogun", "book school visit Lagos"],
+});
 
 export default function Contact() {
   return (
     <>
+      <StructuredData
+        path="/contact"
+        name="Contact"
+        description={metadata.description}
+        trail={[{ name: "Contact us", path: "/contact" }]}
+      />
       <section className="page-hero">
         <div className="wrap">
-          <p className="crumbs"><Link href="/">Home</Link> / Contact</p>
+          <nav className="crumbs" aria-label="Breadcrumb"><Link href="/">Home</Link> / <span aria-current="page">Contact</span></nav>
           <h1>Talk to us</h1>
           <p>Call during school hours, send a message any time, or come and see us at either campus.</p>
         </div>

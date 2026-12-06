@@ -148,6 +148,15 @@ p { margin: 0; text-wrap: pretty; }
 .btn-danger:hover { background: #a8240c; }
 .btn-danger:disabled { background: #e0b4a9; border-color: #e0b4a9; cursor: not-allowed; }
 
+/* Disable account: a warning, not destructive. Amber outline on white. */
+.btn-caution { border-color: #b45309; color: #92400e; background: var(--white); }
+.btn-caution:hover { background: #fef3c7; }
+
+/* .btn-ghost is white-on-dark for hero and CTA bands. Inside the portal's
+   light pages it would be white-on-white, so give it a visible outline. */
+.portal .btn-ghost, .form .btn-ghost, .form-plain .btn-ghost { color: var(--crest-blue); border-color: var(--line); }
+.portal .btn-ghost:hover, .form .btn-ghost:hover, .form-plain .btn-ghost:hover { background: var(--blue-wash); }
+
 /* --------------------------------------------------------------------------
    Header
    -------------------------------------------------------------------------- */
@@ -610,6 +619,7 @@ p { margin: 0; text-wrap: pretty; }
 .crumbs { font-size: var(--t-sm); color: #cfd0ee; margin-bottom: 1.25rem; }
 .crumbs a { color: var(--gold); text-decoration: none; }
 .crumbs a:hover { text-decoration: underline; }
+.crumbs span[aria-current] { color: var(--white); }
 .page-hero .ribbon { height: clamp(3.5rem, 7vw, 5.5rem); }
 
 /* --------------------------------------------------------------------------
@@ -993,6 +1003,7 @@ p { margin: 0; text-wrap: pretty; }
 .result-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
 .result-school { font-weight: 700; color: var(--orange-deep); font-size: var(--t-sm); letter-spacing: 0.08em; text-transform: uppercase; }
 .result-head h3 { font-size: var(--t-lg); color: var(--crest-blue); text-transform: capitalize; }
+.result-tools { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .result-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.75rem; margin: 0; }
 .result-meta dt { font-size: var(--t-sm); color: var(--muted); font-weight: 700; }
 .result-meta dd { margin: 0; font-weight: 700; color: var(--ink); }
@@ -1009,31 +1020,43 @@ p { margin: 0; text-wrap: pretty; }
 }
 
 /* --------------------------------------------------------------------------
-   Sitemap page — the whole site as a tidy tree of links
+   Sitemap page — every page, grouped, as tidy trees of links
    -------------------------------------------------------------------------- */
-.sitemap { max-width: 56rem; }
-.sitemap-tree, .sitemap-tree ul { list-style: none; margin: 0; padding: 0; }
-.sitemap-tree ul { margin-left: 1.25rem; padding-left: 1.25rem; border-left: 2px solid var(--line); }
-.sitemap-tree li { margin: 0.9rem 0; }
-.sitemap-root > .sitemap-page .sitemap-title { color: var(--orange-deep); }
-
-.sitemap-page {
-  display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem;
-  text-decoration: none;
+.sitemap-groups {
+  display: grid; gap: clamp(1.25rem, 3vw, 2rem);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  align-items: start;
 }
-.sitemap-title { font-weight: 700; font-size: var(--t-lg); color: var(--crest-blue); }
-.sitemap-page:hover .sitemap-title { text-decoration: underline; }
-.sitemap-url { font-size: var(--t-sm); color: var(--muted); word-break: break-all; }
-.sitemap-note { margin: 0.15rem 0 0; color: var(--muted); font-size: var(--t-sm); }
+.sitemap-group {
+  background: var(--white); border: 1px solid var(--line);
+  border-radius: var(--r-primary); padding: clamp(1.1rem, 3vw, 1.6rem);
+}
+.sitemap-group > h2 {
+  font-size: var(--t-lg); color: var(--crest-blue); margin: 0;
+  padding-bottom: 0.6rem; border-bottom: 3px solid var(--gold);
+}
+.sitemap-intro { margin: 0.6rem 0 0; color: var(--muted); font-size: var(--t-sm); }
+
+.sitemap-tree, .sitemap-tree ul { list-style: none; margin: 0; padding: 0; }
+.sitemap-tree ul { margin: 0.4rem 0 0 0.35rem; padding-left: 1rem; border-left: 2px solid var(--line); }
+.sitemap-tree > li { margin: 1.1rem 0 0; }
+.sitemap-tree ul li { margin: 0.35rem 0; }
+
+.sitemap-page { display: flex; flex-direction: column; gap: 0.1rem; text-decoration: none; }
+.sitemap-title { font-weight: 700; font-size: var(--t-base, 1.05rem); color: var(--ink); }
+.sitemap-page:hover .sitemap-title, .sitemap-page:focus-visible .sitemap-title { color: var(--orange-deep); text-decoration: underline; }
+.sitemap-url { font-size: 0.8rem; color: var(--muted); word-break: break-all; }
+.sitemap-note { margin: 0.2rem 0 0; color: var(--muted); font-size: var(--t-sm); }
 
 .sitemap-section {
-  display: inline-block; color: var(--ink); text-decoration: none;
-  border-bottom: 1px solid transparent; font-weight: 600;
+  display: inline-block; padding: 0.1rem 0; color: var(--crest-blue);
+  text-decoration: none; font-weight: 600; font-size: var(--t-sm);
+  border-bottom: 1px solid transparent;
 }
-.sitemap-section:hover { border-bottom-color: var(--gold); }
+.sitemap-section:hover, .sitemap-section:focus-visible { border-bottom-color: var(--gold); }
 
-.sitemap-more { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
-.sitemap-more h2 { font-size: var(--t-lg); color: var(--crest-blue); margin-bottom: 0.5rem; }
+.sitemap-xml { margin-top: 2rem; font-size: var(--t-sm); color: var(--muted); }
+.sitemap-xml a { color: var(--crest-blue); word-break: break-all; }
 
 /* A panel for something irreversible, set apart from the rest of the page. */
 .panel-danger { border-color: #e9b7a9; background: #fffaf8; }

@@ -94,7 +94,7 @@ export default function AdminUser({ params }) {
               {user.role !== "admin" && (
                 <button
                   type="button"
-                  className="btn btn-ghost btn-sm"
+                  className={`btn btn-sm ${user.disabled ? "btn-primary" : "btn-caution"}`}
                   disabled={act.busy}
                   onClick={() =>
                     patch(

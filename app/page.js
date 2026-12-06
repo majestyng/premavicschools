@@ -3,6 +3,14 @@ import Ribbon from "@/components/Ribbon";
 import HeroArt from "@/components/HeroArt";
 import { KinderGlyph, NurseryGlyph, PrimaryGlyph } from "@/components/StageGlyphs";
 import { site, yearsOpen, mapHref, telHref, formatPhone } from "@/lib/site";
+import StructuredData from "@/components/StructuredData";
+
+export const metadata = {
+  description:
+    "Premavic Schools is a nursery and primary school in Abule-Egba, Lagos and Ota, Ogun State. Kindergarten, nursery and primary education, nurturing role models since 2011.",
+  keywords: ["Premavic Schools", "Premavic Schools Lagos", "nursery schools in Abule Egba", "primary schools in Abule Egba", "schools in New Oko Oba", "nursery and primary education in Lagos"],
+  alternates: { canonical: "/" },
+};
 
 const day = [
   { time: "7:30am", title: "Morning welcome", text: "Children arrive, settle in and greet their teacher by name." },
@@ -16,6 +24,11 @@ const day = [
 export default function Home() {
   return (
     <>
+      <StructuredData
+        path="/"
+        name="Home"
+        description={metadata.description}
+      />
       <section className="hero" aria-labelledby="hero-title">
         <div className="wrap hero-grid">
           <div>
@@ -98,11 +111,11 @@ export default function Home() {
         <div className="wrap">
           <h2 id="pledge-title" className="sr-only">Our vision and mission</h2>
           <div className="pledges">
-            <article className="pledge">
+            <article className="pledge" id="vision">
               <span className="pledge-label">Our vision</span>
               <p>To build <strong>future leaders</strong> and nurture <strong>role models</strong>.</p>
             </article>
-            <article className="pledge pledge-mission">
+            <article className="pledge pledge-mission" id="mission">
               <span className="pledge-label">Our mission</span>
               <p>To become a <strong>leading school</strong> known for <strong>moral and academic excellence</strong>.</p>
             </article>
@@ -153,7 +166,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="section" aria-labelledby="day-title">
+      <section className="section" id="school-day" aria-labelledby="day-title">
         <div className="wrap">
           <div className="section-head">
             <h2 id="day-title">A day at Premavic</h2>
@@ -191,7 +204,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="section section-wash" aria-labelledby="campus-title">
+      <section className="section section-wash" id="campuses" aria-labelledby="campus-title">
         <div className="wrap">
           <div className="section-head">
             <h2 id="campus-title">Two campuses, one standard</h2>

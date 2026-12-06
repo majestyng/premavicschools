@@ -183,6 +183,7 @@ function CheckResult({ me }) {
           session={shown.session}
           term={shown.term}
           name={shown.name}
+          email={me.email}
           result={shown.result}
           printable
         />

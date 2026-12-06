@@ -1,11 +1,24 @@
-// A printable result sheet. Used by the student's result checker and by the
-// admin's student view. Total, grade and remark are worked out here from the
-// three scores, so they can never disagree with them.
+"use client";
 
+// A result sheet, on screen and as a PDF. Used by the student's result checker
+// and by the admin's student view. Total, grade and remark are worked out here
+// from the three scores, so they can never disagree with them.
+
+import { useState } from "react";
 import { scoreTotal, gradeFor, MAX_SCORES } from "@/lib/academic";
 import { site } from "@/lib/site";
 
-export default function ResultSheet({ session, term, name, result, printable = false }) {
+export default function ResultSheet({
+  session,
+  term,
+  name,
+  email,
+  result,
+  printable = false,
+}) {
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfError, setPdfError] = useState("");
+
   const subjects = Object.values(result?.subjects || {}).sort(
     (a, b) => (a.order ?? 0) - (b.order ?? 0)
   );
@@ -13,6 +26,21 @@ export default function ResultSheet({ session, term, name, result, printable = f
   const grand = scored.reduce((sum, s) => sum + scoreTotal(s), 0);
   const average = scored.length ? grand / scored.length : 0;
   const campus = site.campuses.find((c) => c.id === result?.campus);
+
+  // The PDF library is only fetched when it is actually wanted, so it never
+  // slows down loading the portal.
+  async function downloadPdf() {
+    setPdfBusy(true);
+    setPdfError("");
+    try {
+      const { downloadResultPdf } = await import("@/lib/resultPdf");
+      await downloadResultPdf({ session, term, name, email, result });
+    } catch {
+      setPdfError("The PDF could not be created. Please try the Print button instead.");
+    } finally {
+      setPdfBusy(false);
+    }
+  }
 
   return (
     <article className="result-sheet">
@@ -24,14 +52,29 @@ export default function ResultSheet({ session, term, name, result, printable = f
           </h3>
         </div>
         {printable && (
-          <button type="button" className="btn btn-outline btn-sm no-print" onClick={() => window.print()}>
-            Print
-          </button>
+          <div className="result-tools no-print">
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={downloadPdf}
+              disabled={pdfBusy}
+            >
+              {pdfBusy ? "Preparing…" : "Download PDF"}
+            </button>
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => window.print()}>
+              Print
+            </button>
+          </div>
         )}
       </header>
 
+      {pdfError && (
+        <p className="form-status no-print" data-state="error" role="alert">{pdfError}</p>
+      )}
+
       <dl className="result-meta">
         <div><dt>Name</dt><dd>{name || "—"}</dd></div>
+        {email && <div><dt>Email</dt><dd className="cell-email">{email}</dd></div>}
         <div><dt>Class</dt><dd>{result?.class || "—"}</dd></div>
         <div><dt>Campus</dt><dd>{campus?.name || result?.campus || "—"}</dd></div>
         <div><dt>Average</dt><dd>{scored.length ? average.toFixed(1) : "—"}</dd></div>

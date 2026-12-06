@@ -117,7 +117,7 @@ export default function SignIn() {
   return (
     <section className="section">
       <div className="wrap portal-narrow">
-        <p className="crumbs"><Link href="/">Home</Link> / Portal</p>
+        <nav className="crumbs" aria-label="Breadcrumb"><Link href="/">Home</Link> / <span aria-current="page">Portal</span></nav>
         <h1>Sign in to the portal</h1>
         <p className="portal-lede">
           For students and parents, staff and administrators. Accounts are created by the

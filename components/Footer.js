@@ -59,10 +59,7 @@ export default function Footer() {
 
       <div className="footer-bottom">
         <div className="wrap">
-          <p>
-            © Since {site.founded}, {site.name}. All rights reserved. ·{" "}
-            <Link href="/sitemap">Sitemap</Link>
-          </p>
+          <p>© Since {site.founded}, {site.name}. All rights reserved.</p>
           <p>
             Developed by{" "}
             <a href={site.developer.url} target="_blank" rel="noopener noreferrer">

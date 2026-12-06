@@ -3,20 +3,31 @@ import Ribbon from "@/components/Ribbon";
 import GalleryView from "@/components/GalleryView";
 import { getAlbums } from "@/lib/gallery";
 import { site } from "@/lib/site";
+import StructuredData from "@/components/StructuredData";
+import { pageMeta } from "@/lib/seo";
 
-export const metadata = {
+export const metadata = pageMeta({
+  path: "/gallery",
   title: "Gallery",
-  description: `Photos from life at ${site.name}: classrooms, sports, celebrations and more.`,
-};
+  description:
+    "Photos from life at Premavic Schools: classrooms, sports, celebrations and everyday moments at our Abule-Egba, Lagos and Ota, Ogun State campuses.",
+  keywords: ["Premavic Schools gallery", "school photos Abule Egba", "school activities Lagos"],
+});
 
 export default function Gallery() {
   const albums = getAlbums();
 
   return (
     <>
+      <StructuredData
+        path="/gallery"
+        name="Gallery"
+        description={metadata.description}
+        trail={[{ name: "Gallery", path: "/gallery" }]}
+      />
       <section className="page-hero">
         <div className="wrap">
-          <p className="crumbs"><Link href="/">Home</Link> / Gallery</p>
+          <nav className="crumbs" aria-label="Breadcrumb"><Link href="/">Home</Link> / <span aria-current="page">Gallery</span></nav>
           <h1>Life at Premavic</h1>
           <p>
             Lessons, play, celebrations and the everyday moments in between, at our

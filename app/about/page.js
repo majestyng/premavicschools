@@ -1,19 +1,29 @@
 import Link from "next/link";
 import Ribbon from "@/components/Ribbon";
 import { site, yearsOpen } from "@/lib/site";
+import StructuredData from "@/components/StructuredData";
+import { pageMeta } from "@/lib/seo";
 
-export const metadata = {
+export const metadata = pageMeta({
+  path: "/about",
   title: "About us",
   description:
-    "Premavic Schools has nurtured role models since 2011, teaching kindergarten, nursery and primary pupils at campuses in Lagos and Ogun State.",
-};
+    "Premavic Schools has nurtured role models since 2011, teaching kindergarten, nursery and primary pupils at campuses in Abule-Egba, Lagos and Ota, Ogun State. Our vision, mission and how we teach.",
+  keywords: ["about Premavic Schools", "Premavic Schools vision and mission", "best nursery school Abule Egba", "private primary school Lagos"],
+});
 
 export default function About() {
   return (
     <>
+      <StructuredData
+        path="/about"
+        name="About us"
+        description={metadata.description}
+        trail={[{ name: "About us", path: "/about" }]}
+      />
       <section className="page-hero">
         <div className="wrap">
-          <p className="crumbs"><Link href="/">Home</Link> / About us</p>
+          <nav className="crumbs" aria-label="Breadcrumb"><Link href="/">Home</Link> / <span aria-current="page">About us</span></nav>
           <h1>A school built on one idea</h1>
           <p>
             That a child taught well and raised well becomes someone others look up to.
