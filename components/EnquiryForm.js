@@ -1,8 +1,11 @@
+import { site } from "@/lib/site";
+
 const FORMSPREE_ENDPOINT = "https://formspree.io/f/xnpvndqr";
 
 export default function EnquiryForm() {
   return (
     <form className="form" id="visit" action={FORMSPREE_ENDPOINT} method="POST">
+      <input type="hidden" name="_next" value={`${site.url}/contact`} />
       <h2>Send us a message</h2>
 
       <div className="form-row">

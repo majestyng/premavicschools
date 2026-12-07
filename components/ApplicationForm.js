@@ -5,6 +5,7 @@ const FORMSPREE_ENDPOINT = "https://formspree.io/f/xkjbgrnv";
 export default function ApplicationForm() {
   return (
     <form className="form" id="apply" action={FORMSPREE_ENDPOINT} method="POST">
+      <input type="hidden" name="_next" value={`${site.url}/admissions`} />
       <h2>Start an application</h2>
 
       <div className="form-row">
