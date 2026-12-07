@@ -31,7 +31,7 @@ function groups() {
       pages: [
         {
           href: "/",
-          label: "Home",
+          label: `${site.name} | ${site.motto}`,
           note: `${site.motto}. ${site.tagline}.`,
           children: [
             { href: "/#vision", label: "Our vision" },
