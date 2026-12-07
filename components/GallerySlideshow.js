@@ -74,7 +74,7 @@ export default function GallerySlideshow({ slides }) {
                   fill
                   sizes="(max-width: 960px) 100vw, 960px"
                   priority={n === 0}
-                  style={{ objectFit: "cover" }}
+                  style={{ objectFit: "contain" }}
                 />
               </figure>
             ))}
