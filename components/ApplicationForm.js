@@ -1,16 +1,16 @@
+"use client";
+
 import { site } from "@/lib/site";
-import FormThanks from "@/components/FormThanks";
+import { useFormspree } from "@/components/FormThanks";
 
 const FORMSPREE_ENDPOINT = "https://formspree.io/f/xkjbgrnv";
 
 export default function ApplicationForm() {
+  const { state, onSubmit } = useFormspree();
+
   return (
-    <form className="form" id="apply" action={FORMSPREE_ENDPOINT} method="POST">
-      <input type="hidden" name="_next" value={`${site.url}/admissions?sent=1`} />
+    <form className="form" id="apply" action={FORMSPREE_ENDPOINT} method="POST" onSubmit={onSubmit}>
       <h2>Start an application</h2>
-      <FormThanks>
-        Thank you. Your application has reached us. We&rsquo;ll call you within two working days.
-      </FormThanks>
 
       <div className="form-row">
         <div className="field">
@@ -58,8 +58,19 @@ export default function ApplicationForm() {
         <textarea id="message" name="message" rows={4} />
       </div>
 
-      <button type="submit" className="btn btn-primary">
-        Submit application
+      {state === "success" && (
+        <p className="form-status" data-state="success" role="status">
+          Thank you. Your application has reached us. We&rsquo;ll call you within two working days.
+        </p>
+      )}
+      {state === "error" && (
+        <p className="form-status" data-state="error" role="alert">
+          Something stopped the form from sending. Please call {site.phones[0]} or email {site.email}.
+        </p>
+      )}
+
+      <button type="submit" className="btn btn-primary" disabled={state === "sending"}>
+        {state === "sending" ? "Sending…" : "Submit application"}
       </button>
     </form>
   );

@@ -1,20 +1,29 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
-// Shown once a form has been sent: Formspree returns the visitor to the page
-// with ?sent=1 in the address.
-export default function FormThanks({ children }) {
-  const [sent, setSent] = useState(false);
+// Submit a form to its own action URL via fetch, so the visitor never leaves
+// the page (Formspree's free plan ignores _next on a plain HTML submit).
+export function useFormspree() {
+  const [state, setState] = useState("idle"); // idle | sending | success | error
 
-  useEffect(() => {
-    setSent(new URLSearchParams(window.location.search).has("sent"));
-  }, []);
+  async function onSubmit(e) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    setState("sending");
+    try {
+      const res = await fetch(form.action, {
+        method: form.method || "POST",
+        body: new FormData(form),
+        headers: { Accept: "application/json" },
+      });
+      if (!res.ok) throw new Error();
+      form.reset();
+      setState("success");
+    } catch {
+      setState("error");
+    }
+  }
 
-  if (!sent) return null;
-  return (
-    <p className="form-status" data-state="success" role="status">
-      {children}
-    </p>
-  );
+  return { state, onSubmit };
 }

@@ -1,16 +1,16 @@
+"use client";
+
 import { site } from "@/lib/site";
-import FormThanks from "@/components/FormThanks";
+import { useFormspree } from "@/components/FormThanks";
 
 const FORMSPREE_ENDPOINT = "https://formspree.io/f/xnpvndqr";
 
 export default function EnquiryForm() {
+  const { state, onSubmit } = useFormspree();
+
   return (
-    <form className="form" id="visit" action={FORMSPREE_ENDPOINT} method="POST">
-      <input type="hidden" name="_next" value={`${site.url}/contact?sent=1`} />
+    <form className="form" id="visit" action={FORMSPREE_ENDPOINT} method="POST" onSubmit={onSubmit}>
       <h2>Send us a message</h2>
-      <FormThanks>
-        Message received. We&rsquo;ll reply within two working days.
-      </FormThanks>
 
       <div className="form-row">
         <div className="field">
@@ -43,8 +43,19 @@ export default function EnquiryForm() {
         <textarea id="message" name="message" rows={4} required />
       </div>
 
-      <button type="submit" className="btn btn-primary">
-        Send message
+      {state === "success" && (
+        <p className="form-status" data-state="success" role="status">
+          Message received. We&rsquo;ll reply within two working days.
+        </p>
+      )}
+      {state === "error" && (
+        <p className="form-status" data-state="error" role="alert">
+          The message didn&rsquo;t send. Please call {site.phones[0]} or email {site.email}.
+        </p>
+      )}
+
+      <button type="submit" className="btn btn-primary" disabled={state === "sending"}>
+        {state === "sending" ? "Sending…" : "Send message"}
       </button>
     </form>
   );
