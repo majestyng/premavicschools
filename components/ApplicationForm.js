@@ -1,12 +1,16 @@
 import { site } from "@/lib/site";
+import FormThanks from "@/components/FormThanks";
 
 const FORMSPREE_ENDPOINT = "https://formspree.io/f/xkjbgrnv";
 
 export default function ApplicationForm() {
   return (
     <form className="form" id="apply" action={FORMSPREE_ENDPOINT} method="POST">
-      <input type="hidden" name="_next" value={`${site.url}/admissions`} />
+      <input type="hidden" name="_next" value={`${site.url}/admissions?sent=1`} />
       <h2>Start an application</h2>
+      <FormThanks>
+        Thank you. Your application has reached us. We&rsquo;ll call you within two working days.
+      </FormThanks>
 
       <div className="form-row">
         <div className="field">

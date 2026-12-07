@@ -1,12 +1,16 @@
 import { site } from "@/lib/site";
+import FormThanks from "@/components/FormThanks";
 
 const FORMSPREE_ENDPOINT = "https://formspree.io/f/xnpvndqr";
 
 export default function EnquiryForm() {
   return (
     <form className="form" id="visit" action={FORMSPREE_ENDPOINT} method="POST">
-      <input type="hidden" name="_next" value={`${site.url}/contact`} />
+      <input type="hidden" name="_next" value={`${site.url}/contact?sent=1`} />
       <h2>Send us a message</h2>
+      <FormThanks>
+        Message received. We&rsquo;ll reply within two working days.
+      </FormThanks>
 
       <div className="form-row">
         <div className="field">
