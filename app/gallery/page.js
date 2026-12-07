@@ -1,7 +1,9 @@
 import Link from "next/link";
 import Ribbon from "@/components/Ribbon";
 import GalleryView from "@/components/GalleryView";
-import { getAlbums } from "@/lib/gallery";
+import GallerySlideshow from "@/components/GallerySlideshow";
+import EventDays from "@/components/EventDays";
+import { getAlbums, getSlides, EVENT_DAYS } from "@/lib/gallery";
 import { site } from "@/lib/site";
 import StructuredData from "@/components/StructuredData";
 import { pageMeta } from "@/lib/seo";
@@ -16,6 +18,7 @@ export const metadata = pageMeta({
 
 export default function Gallery() {
   const albums = getAlbums();
+  const slides = getSlides();
 
   return (
     <>
@@ -37,11 +40,37 @@ export default function Gallery() {
         <Ribbon below="var(--paper)" />
       </section>
 
-      <section className="section">
+      {slides.length > 0 && (
+        <section className="section" aria-labelledby="highlights-title">
+          <div className="wrap">
+            <div className="section-head">
+              <h2 id="highlights-title">Highlights</h2>
+              <p>A few moments from around the school. Pause on a photo, or scroll through them all.</p>
+            </div>
+            <GallerySlideshow slides={slides} />
+          </div>
+        </section>
+      )}
+
+      <section className="section section-wash" aria-labelledby="event-days-title">
         <div className="wrap">
-          {albums.length ? (
+          <div className="section-head">
+            <h2 id="event-days-title">Event days</h2>
+            <p>Choose an event day to see its photos.</p>
+          </div>
+          <EventDays days={EVENT_DAYS} />
+        </div>
+      </section>
+
+      {albums.length > 0 ? (
+        <section className="section">
+          <div className="wrap">
             <GalleryView albums={albums} />
-          ) : (
+          </div>
+        </section>
+      ) : slides.length === 0 && (
+        <section className="section">
+          <div className="wrap">
             <div className="gallery-empty">
               <h2>Photos are on their way</h2>
               <p>
@@ -50,9 +79,9 @@ export default function Gallery() {
               </p>
               <Link href="/contact#visit" className="btn btn-primary">Book a school visit</Link>
             </div>
-          )}
-        </div>
-      </section>
+          </div>
+        </section>
+      )}
     </>
   );
 }

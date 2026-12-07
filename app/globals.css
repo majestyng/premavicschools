@@ -862,6 +862,49 @@ p { margin: 0; text-wrap: pretty; }
 .gallery-empty h2 { font-size: var(--t-xl); color: var(--crest-blue); }
 .gallery-empty p { color: var(--muted); margin: 0.75rem 0 1.5rem; }
 
+.gallery-slideshow { display: grid; gap: 1.25rem; }
+.gallery-toggle { display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: center; }
+.slideshow { position: relative; }
+.slideshow-stage {
+  position: relative; aspect-ratio: 16 / 9; overflow: hidden;
+  background: var(--crest-blue); border-radius: var(--r-kinder);
+  box-shadow: 0 1.25rem 2.5rem -1.5rem rgba(30, 30, 90, 0.45);
+}
+@media (max-width: 560px) { .slideshow-stage { aspect-ratio: 4 / 3; border-radius: var(--r-primary); } }
+.slide { position: absolute; inset: 0; margin: 0; opacity: 0; transition: opacity 0.8s ease; }
+.slide[data-active="true"] { opacity: 1; }
+.slide img { width: 100%; height: 100%; }
+.slideshow-nav {
+  position: absolute; top: 50%; transform: translateY(-50%); z-index: 2;
+  width: 2.75rem; height: 2.75rem; border-radius: 50%; border: 0; cursor: pointer;
+  background: rgba(255, 255, 255, 0.9); color: var(--crest-blue);
+  font-size: 1.75rem; line-height: 1; display: grid; place-items: center;
+}
+.slideshow-nav:hover, .slideshow-nav:focus-visible { background: var(--gold); color: var(--ink); }
+.slideshow-prev { left: 0.75rem; }
+.slideshow-next { right: 0.75rem; }
+.slideshow-dots { display: flex; justify-content: center; gap: 0.6rem; margin-top: 1rem; }
+.slideshow-dot {
+  width: 0.7rem; height: 0.7rem; border-radius: 50%; padding: 0; cursor: pointer;
+  border: 2px solid var(--crest-blue); background: transparent;
+}
+.slideshow-dot[aria-current="true"] { background: var(--gold); border-color: var(--gold); }
+.scroll-strip {
+  list-style: none; margin: 0; padding: 0 0 0.75rem; display: flex; gap: 1rem;
+  overflow-x: auto; scroll-snap-type: x mandatory;
+}
+.scroll-strip li {
+  position: relative; flex: 0 0 min(80vw, 22rem); aspect-ratio: 4 / 3; overflow: hidden;
+  scroll-snap-align: start; border-radius: var(--r-primary); background: var(--blue-wash);
+}
+.event-days .gallery-filters { justify-content: center; margin-bottom: 0; }
+.event-day-panel {
+  margin: 2rem auto 0; max-width: 40rem; text-align: center; padding: 2rem;
+  background: var(--white); border: 2px dashed var(--line); border-radius: var(--r-primary);
+}
+.event-day-panel h3 { font-family: var(--display); font-size: var(--t-xl); color: var(--crest-blue); margin: 0 0 0.5rem; }
+.event-day-panel p { color: var(--muted); }
+
 .lightbox {
   position: fixed; inset: 0; z-index: 100; background: rgba(14, 14, 44, 0.94);
   display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.5rem;
