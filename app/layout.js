@@ -21,7 +21,7 @@ const body = Hanken_Grotesk({
 export const metadata = {
   metadataBase: new URL(site.url),
   title: {
-    default: `${site.name} | Nursery & Primary School in Abule-Egba, Lagos`,
+    default: `${site.name} | ${site.motto}`,
     template: `%s | ${site.name}`,
   },
   description:
