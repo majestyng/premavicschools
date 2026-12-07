@@ -2,7 +2,15 @@ import Link from "next/link";
 import Ribbon from "@/components/Ribbon";
 import HeroArt from "@/components/HeroArt";
 import { KinderGlyph, NurseryGlyph, PrimaryGlyph } from "@/components/StageGlyphs";
+import SubjectLists from "@/components/SubjectLists";
 import { site, yearsOpen, mapHref, telHref, formatPhone } from "@/lib/site";
+import { STAGE_CLASSES } from "@/lib/subjects";
+
+const subjectStages = [
+  { id: "kindergarten", title: "Kindergarten" },
+  { id: "nursery", title: "Nursery" },
+  { id: "primary", title: "Primary 1–6" },
+];
 import StructuredData from "@/components/StructuredData";
 
 export const metadata = {
@@ -70,9 +78,9 @@ export default function Home() {
               <h3>Kindergarten</h3>
               <p>A gentle first school. Children learn routines, sharing and words through play.</p>
               <ul>
-                <li>Play-based learning</li>
-                <li>Rhymes, sounds and stories</li>
-                <li>Small, nurturing classes</li>
+                <li>Numeracy and literacy</li>
+                <li>Rhymes and nature talk</li>
+                <li>Shapes, colour and practical life</li>
               </ul>
               <span className="stage-more">Explore kindergarten</span>
             </Link>
@@ -83,9 +91,9 @@ export default function Home() {
               <h3>Nursery</h3>
               <p>Phonics, early numbers and confidence, so every child is ready for primary.</p>
               <ul>
-                <li>Jolly Phonics and early reading</li>
-                <li>Counting, shapes and patterns</li>
-                <li>Art, music and movement</li>
+                <li>Numeracy and literacy</li>
+                <li>Basic science and rhymes</li>
+                <li>Handwriting and shapes</li>
               </ul>
               <span className="stage-more">Explore nursery</span>
             </Link>
@@ -96,9 +104,9 @@ export default function Home() {
               <h3>Primary</h3>
               <p>A blended Nigerian and British curriculum taught with depth, character and preparation for secondary school.</p>
               <ul>
-                <li>English, Mathematics and Sciences</li>
-                <li>Character, life skills and current affairs</li>
-                <li>Computer studies and French</li>
+                <li>Mathematics and English Studies</li>
+                <li>Basic Science and Technology</li>
+                <li>Verbal and quantitative reasoning</li>
                 <li>Common Entrance preparation</li>
               </ul>
               <span className="stage-more">Explore primary</span>
@@ -120,6 +128,22 @@ export default function Home() {
               <p>To become a <strong>leading school</strong> known for <strong>moral and academic excellence</strong>.</p>
             </article>
           </div>
+        </div>
+      </section>
+
+      <section className="section" aria-labelledby="subjects-title">
+        <div className="wrap">
+          <div className="section-head">
+            <h2 id="subjects-title">What each class studies</h2>
+            <p>The subjects for every class, at both our Ota and Abule-Egba campuses.</p>
+          </div>
+          {subjectStages.map((s) => (
+            <div className="home-subjects" key={s.id}>
+              <h3>{s.title}</h3>
+              <SubjectLists classes={STAGE_CLASSES[s.id]} />
+            </div>
+          ))}
+          <p className="day-note"><Link href="/programmes">See each programme in full</Link></p>
         </div>
       </section>
 

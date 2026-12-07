@@ -680,6 +680,18 @@ p { margin: 0; text-wrap: pretty; }
   .ticks { columns: 1; }
 }
 
+.campus-subjects { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+.campus-subjects h4 { font-family: var(--body); font-size: 1rem; font-weight: 700; color: var(--crest-blue); margin: 0 0 1rem; }
+.subject-group { margin-bottom: 1.25rem; }
+.subject-group-label { font-weight: 700; font-size: 0.95rem; color: var(--muted); margin: 0 0 0.5rem; }
+.subject-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.subject-chips li { padding: 0.35rem 0.75rem; border: 1px solid var(--line); border-radius: 999px; font-size: 0.95rem; background: var(--white); }
+.home-subjects { margin-top: 2.5rem; }
+.home-subjects h3 { font-size: var(--t-xl); color: var(--crest-blue); margin-bottom: 1rem; }
+@media (max-width: 860px) {
+  .campus-subjects { grid-template-columns: 1fr; }
+}
+
 .steps { list-style: none; margin: 0; padding: 0; counter-reset: step; display: grid; gap: 1rem; }
 .steps li {
   counter-increment: step;

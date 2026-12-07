@@ -1,5 +1,7 @@
 import Link from "next/link";
 import Ribbon from "@/components/Ribbon";
+import SubjectLists from "@/components/SubjectLists";
+import { STAGE_CLASSES } from "@/lib/subjects";
 import StructuredData from "@/components/StructuredData";
 import { pageMeta } from "@/lib/seo";
 
@@ -19,14 +21,6 @@ const programmes = [
     age: "Ages 2–3",
     intro:
       "A child's first school should feel safe before it feels like school. Our kindergarten day is built around warmth, routine and play, with just enough structure that children learn to listen, share and wait their turn.",
-    learn: [
-      "Speaking and listening",
-      "Nursery rhymes and songs",
-      "Colours, shapes and sorting",
-      "Holding a pencil and crayon",
-      "Toilet training support",
-      "Playing alongside others",
-    ],
     dayLabel: "A shorter day",
     day: "Arrival from 7:30, with lessons, snack, outdoor play and a rest period. Home time is early, because small children tire.",
   },
@@ -36,17 +30,7 @@ const programmes = [
     shape: "nursery",
     age: "Ages 3–5",
     intro:
-      "Nursery is where reading begins. We teach letter sounds before letter names using Jolly Phonics, so children can blend and read simple words long before primary one. Numbers, writing and confidence grow alongside.",
-    learn: [
-      "Jolly Phonics and blending",
-      "Reading simple sentences",
-      "Writing letters and numbers",
-      "Counting, adding, patterns",
-      "Rhyme, story and retelling",
-      "Art, music and movement",
-      "Introductory French",
-      "First computer lessons",
-    ],
+      "Nursery is where reading begins. We build letter sounds, early numbers and handwriting, so children are ready for the reading and writing of primary one. Confidence grows alongside.",
     dayLabel: "Getting ready for primary",
     day: "In the final nursery year we add short written tasks and a reading folder to take home, so the step into primary one feels familiar.",
   },
@@ -57,18 +41,6 @@ const programmes = [
     age: "Ages 5–11",
     intro:
       "Six years to build a thinker. We teach the Nigerian national curriculum with depth rather than haste, and prepare pupils thoroughly for Common Entrance and the secondary schools they are aiming for.",
-    learn: [
-      "English language and literature",
-      "Mathematics and mental arithmetic",
-      "Basic science and technology",
-      "Social studies and civic education",
-      "Computer studies",
-      "French",
-      "Creative and cultural arts",
-      "Physical and health education",
-      "Agricultural science",
-      "Christian religious studies",
-    ],
     dayLabel: "Common Entrance preparation",
     day: "From primary five, pupils sit regular practice papers and get focused coaching for Common Entrance and secondary school entrance exams.",
   },
@@ -105,10 +77,8 @@ export default function Programmes() {
               </div>
               <div>
                 <p style={{ fontSize: "var(--t-md)", lineHeight: 1.55 }}>{p.intro}</p>
-                <h3>What they learn</h3>
-                <ul className="ticks">
-                  {p.learn.map((l) => <li key={l}>{l}</li>)}
-                </ul>
+                <h3>Subjects by class</h3>
+                <SubjectLists classes={STAGE_CLASSES[p.id]} />
                 <h3>{p.dayLabel}</h3>
                 <p style={{ color: "var(--muted)" }}>{p.day}</p>
               </div>

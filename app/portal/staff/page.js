@@ -119,8 +119,9 @@ function Subjects({ term }) {
     <form className="form" onSubmit={save} noValidate>
       <h2>Subjects for {term} term</h2>
       <p className="field-note">
-        Type each subject your class takes this term. You can add, rename or remove them
-        at any time. Renaming a subject does not change results already uploaded.
+        Your class&rsquo;s subjects are filled in for you, from the campus subject list. Add,
+        rename or remove them if this term is different. Renaming a subject does not change
+        results already uploaded.
       </p>
 
       {rows.map((r, i) => (
