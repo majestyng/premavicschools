@@ -122,8 +122,6 @@ function People({ users, reload }) {
 
   return (
     <>
-      <Notice kind="error">{act.error}</Notice>
-      <Notice kind="success">{act.message}</Notice>
       <div className="portal-filters">
         <div className="field">
           <label htmlFor="search">Search by name or email</label>
