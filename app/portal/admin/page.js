@@ -8,6 +8,7 @@ import { api } from "@/lib/firebase";
 import { usePortal, PortalShell, PortalMessage, Loading, Notice, useAction } from "@/components/portal/PortalShell";
 import PasswordForm from "@/components/portal/PasswordForm";
 import FeesAdmin from "@/components/portal/FeesAdmin";
+import PaymentsAdmin from "@/components/portal/PaymentsAdmin";
 import SubjectEditor from "@/components/portal/SubjectEditor";
 import RankingView from "@/components/portal/RankingView";
 import SignatureEditor from "@/components/portal/SignatureEditor";
@@ -18,6 +19,7 @@ const TABS = [
   { id: "people", label: "People" },
   { id: "create", label: "Create account" },
   { id: "fees", label: "Fees" },
+  { id: "payments", label: "Payments" },
   { id: "subjects", label: "Subjects" },
   { id: "rankings", label: "Rankings" },
   { id: "settings", label: "Settings" },
@@ -78,6 +80,7 @@ export default function AdminDashboard() {
       {tab === "people" && <People users={users} reload={loadUsers} />}
       {tab === "create" && <CreateAccount onCreated={loadUsers} />}
       {tab === "fees" && <FeesAdmin />}
+      {tab === "payments" && <PaymentsAdmin />}
       {tab === "subjects" && <SubjectEditor />}
       {tab === "rankings" && <RankingsTab />}
       {tab === "settings" && <Settings />}

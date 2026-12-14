@@ -173,7 +173,7 @@ export default function Home() {
               </p>
             </li>
             <li>
-              <h3>Confidence, never shouted down</h3>
+              <h3>Confident pupils, never shouted down</h3>
               <p>
                 We don&rsquo;t shout at children, so their self-esteem stays intact. Our Stars speak
                 boldly and politely, looking you in the eye. Ours is a zero bully zone.
