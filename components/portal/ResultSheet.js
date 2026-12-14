@@ -1,8 +1,10 @@
 "use client";
 
-// A result sheet, on screen and as a PDF. Used by the student's result checker
+// A result sheet, on screen and as a PDF. Used by the parent's result checker
 // and by the admin's student view. Total, grade and remark are worked out here
-// from the two scores, so they can never disagree with them.
+// from the two scores, so they can never disagree with them. The Download PDF
+// button is only switched on for parents and admins (`downloadable`); staff
+// never see this sheet with downloads.
 
 import { useState } from "react";
 import { scoreTotal, gradeFor, caOf, isScored, MAX_SCORES } from "@/lib/academic";
@@ -16,7 +18,7 @@ export default function ResultSheet({
   result,
   signature,
   passport,
-  printable = false,
+  downloadable = false,
 }) {
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfError, setPdfError] = useState("");
@@ -38,7 +40,7 @@ export default function ResultSheet({
       const { downloadResultPdf } = await import("@/lib/resultPdf");
       await downloadResultPdf({ session, term, name, email, result, signature, passport });
     } catch {
-      setPdfError("The PDF could not be created. Please try the Print button instead.");
+      setPdfError("The PDF could not be created. Please try again.");
     } finally {
       setPdfBusy(false);
     }
@@ -57,8 +59,8 @@ export default function ResultSheet({
           // eslint-disable-next-line @next/next/no-img-element
           <img className="result-passport" src={passport} alt={`Passport photograph of ${name || "the student"}`} />
         )}
-        {printable && (
-          <div className="result-tools no-print">
+        {downloadable && (
+          <div className="result-tools">
             <button
               type="button"
               className="btn btn-primary btn-sm"
@@ -67,15 +69,12 @@ export default function ResultSheet({
             >
               {pdfBusy ? "Preparing…" : "Download PDF"}
             </button>
-            <button type="button" className="btn btn-outline btn-sm" onClick={() => window.print()}>
-              Print
-            </button>
           </div>
         )}
       </header>
 
       {pdfError && (
-        <p className="form-status no-print" data-state="error" role="alert">{pdfError}</p>
+        <p className="form-status" data-state="error" role="alert">{pdfError}</p>
       )}
 
       <dl className="result-meta">

@@ -1,15 +1,16 @@
 // /api/passports/[studentId] — a student's passport photograph.
-//   GET     -> { image }                 staff (own classroom) and admin
-//   PUT     { image }                    staff (own classroom) and admin
-//   DELETE                               staff (own classroom) and admin
+//   GET     -> { image }                 staff (assigned classrooms), admin,
+//                                        or a parent viewing their own child
+//   PUT     { image }                    staff (assigned classrooms) and admin
+//   DELETE                               staff (assigned classrooms) and admin
 
 import { route, body, ok, callerWithRole } from "@/lib/server/api";
-import { passportFor, savePassport, removePassport, checkCanEditPassport } from "@/lib/server/passports";
+import { passportFor, savePassport, removePassport, checkCanViewPassport } from "@/lib/server/passports";
 
 export const GET = route(async (request, { params }) => {
-  const me = await callerWithRole(request, "staff", "admin");
+  const me = await callerWithRole(request, "staff", "admin", "student");
   const { studentId } = await params;
-  await checkCanEditPassport(me, studentId);
+  await checkCanViewPassport(me, studentId);
   return ok({ image: await passportFor(studentId) });
 });
 

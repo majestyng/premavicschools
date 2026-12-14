@@ -307,6 +307,7 @@ export default function AdminUser({ params }) {
                       uid={uid}
                       result={r}
                       name={user.student?.bio?.fullName}
+                      email={user.email}
                       signature={user.headSignature}
                       passport={user.passport}
                       onSaved={load}
@@ -436,7 +437,7 @@ function DeletePanel({ user, uid }) {
   );
 }
 
-function ResultBlock({ uid, result, name, signature, passport, onSaved }) {
+function ResultBlock({ uid, result, name, email, signature, passport, onSaved }) {
   const [editing, setEditing] = useState(false);
   const entries = Object.entries(result.subjects || {})
     .map(([id, s]) => ({ id, ...s, ca: caOf(s) ?? "" }))
@@ -476,7 +477,7 @@ function ResultBlock({ uid, result, name, signature, passport, onSaved }) {
   if (!editing) {
     return (
       <div>
-        <ResultSheet session={result.session} term={result.term} name={name} result={result} signature={signature} passport={passport} />
+        <ResultSheet session={result.session} term={result.term} name={name} email={email} result={result} signature={signature} passport={passport} downloadable />
         <p className="muted result-by">
           Last saved by {result.updatedBy || "—"}
           {result.updatedAt ? `, ${new Date(result.updatedAt).toLocaleString("en-GB")}` : ""}

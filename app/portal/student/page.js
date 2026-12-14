@@ -10,6 +10,7 @@ import ResultSheet from "@/components/portal/ResultSheet";
 import PasswordForm from "@/components/portal/PasswordForm";
 import StudentFees from "@/components/portal/StudentFees";
 import ChildrenPanel from "@/components/portal/ChildrenPanel";
+import PassportPhoto from "@/components/portal/PassportPhoto";
 import { TERMS, sessionOptions } from "@/lib/academic";
 import { site } from "@/lib/site";
 
@@ -84,10 +85,10 @@ export default function StudentDashboard() {
         />
         {activeId ? (
           <div key={activeId} className="portal-stack">
+            <ChildDetails me={me} isSelf={isSelf} child={child} shownClass={shownClass} campus={campus} />
             <StudentFees />
             <Pin me={me} />
             <CheckResult me={me} />
-            {isSelf && <BioSummary me={me} />}
           </div>
         ) : (
           <section className="panel">
@@ -273,27 +274,48 @@ function CheckResult({ me }) {
           result={shown.result}
           signature={shown.headSignature}
           passport={shown.passport}
-          printable
+          downloadable
         />
       )}
     </section>
   );
 }
 
-// --- Bio summary ------------------------------------------------------------
+// --- Child details ----------------------------------------------------------
+// Who is being viewed (the account's own student, or the selected child):
+// passport photograph once the school has added one, with their bio data.
 
-function BioSummary({ me }) {
+function ChildDetails({ me, isSelf, child, shownClass, campus }) {
+  const bio = isSelf ? me.bio || {} : child?.bio || {};
+  const studentId = isSelf ? me.uid : child?.id;
+  const displayName = isSelf ? me.name : child?.name;
+
   return (
     <section className="panel">
-      <h2>Bio data</h2>
-      <dl className="details">
-        {(me.bioFields || []).map((f) => (
-          <div key={f.id} className="details-row">
-            <dt>{f.label}</dt>
-            <dd>{me.bio?.[f.id] || <span className="muted">—</span>}</dd>
-          </div>
-        ))}
-      </dl>
+      <h2>{isSelf ? "Bio data" : "Child details"}</h2>
+      <div className="passport-details">
+        <PassportPhoto studentId={studentId} name={displayName} />
+        <dl className="details">
+          {!isSelf && (
+            <>
+              <div className="details-row">
+                <dt>Class</dt>
+                <dd>{shownClass || <span className="muted">—</span>}</dd>
+              </div>
+              <div className="details-row">
+                <dt>Campus</dt>
+                <dd>{campus?.name || child?.campus || <span className="muted">—</span>}</dd>
+              </div>
+            </>
+          )}
+          {(me.bioFields || []).map((f) => (
+            <div key={f.id} className="details-row">
+              <dt>{f.label}</dt>
+              <dd>{bio?.[f.id] || <span className="muted">—</span>}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
       <p className="field-note">To correct anything here, please contact the school office.</p>
     </section>
   );

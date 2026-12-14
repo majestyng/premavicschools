@@ -1053,6 +1053,16 @@ p { margin: 0; text-wrap: pretty; }
 .form-plain .btn { justify-self: start; }
 .form-plain .btn[disabled] { opacity: 0.6; cursor: progress; }
 
+.passport-details { display: flex; flex-wrap: wrap; gap: 1.25rem; align-items: flex-start; }
+.passport-details .details { flex: 1 1 16rem; }
+.passport-photo { margin: 0; display: grid; justify-items: center; gap: 0.4rem; text-align: center; }
+.passport-photo img { width: 7.5rem; height: 9.4rem; object-fit: cover; border: 1px solid var(--line); border-radius: var(--r-primary); }
+.passport-photo figcaption { font-size: var(--t-sm); }
+.passport-photo-empty {
+  width: 7.5rem; min-height: 9.4rem; place-items: center; padding: 0.75rem;
+  border: 2px dashed var(--line); border-radius: var(--r-primary);
+  color: var(--muted); font-size: var(--t-sm);
+}
 .details { display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 1.5rem; margin: 0; }
 .details dt { font-weight: 700; color: var(--muted); }
 .details dd { margin: 0; color: var(--ink); }
