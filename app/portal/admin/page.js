@@ -12,12 +12,14 @@ import PaymentsAdmin from "@/components/portal/PaymentsAdmin";
 import SubjectEditor from "@/components/portal/SubjectEditor";
 import RankingView from "@/components/portal/RankingView";
 import SignatureEditor from "@/components/portal/SignatureEditor";
+import ChildRequests from "@/components/portal/ChildRequests";
 import { CLASSES, GRADUATED, TERMS, classroomId, classroomLabel, assignableSessions } from "@/lib/academic";
 import { site } from "@/lib/site";
 
 const TABS = [
   { id: "people", label: "People" },
   { id: "create", label: "Create account" },
+  { id: "requests", label: "Child requests" },
   { id: "fees", label: "Fees" },
   { id: "payments", label: "Payments" },
   { id: "subjects", label: "Subjects" },
@@ -79,6 +81,7 @@ export default function AdminDashboard() {
       {deleted && <Notice kind="success">{deleted} has been deleted.</Notice>}
       {tab === "people" && <People users={users} reload={loadUsers} />}
       {tab === "create" && <CreateAccount onCreated={loadUsers} />}
+      {tab === "requests" && <ChildRequests />}
       {tab === "fees" && <FeesAdmin />}
       {tab === "payments" && <PaymentsAdmin />}
       {tab === "subjects" && <SubjectEditor />}
@@ -174,7 +177,9 @@ function People({ users, reload }) {
                     </td>
                   )}
                   <td>
-                    {u.disabled ? (
+                    {u.isWard ? (
+                      <span className="pill pill-wait">Child on account</span>
+                    ) : u.disabled ? (
                       <span className="pill pill-off">Disabled</span>
                     ) : u.role === "student" && !u.bioComplete ? (
                       <span className="pill pill-wait">Bio data pending</span>

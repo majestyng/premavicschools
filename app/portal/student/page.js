@@ -4,34 +4,78 @@
 // result-checker PIN, and get a PIN for the current session.
 
 import { useEffect, useState } from "react";
-import { api } from "@/lib/firebase";
+import { api, setActiveStudent } from "@/lib/firebase";
 import { usePortal, PortalShell, PortalMessage, Loading, Notice, useAction } from "@/components/portal/PortalShell";
 import ResultSheet from "@/components/portal/ResultSheet";
 import PasswordForm from "@/components/portal/PasswordForm";
 import StudentFees from "@/components/portal/StudentFees";
+import ChildrenPanel from "@/components/portal/ChildrenPanel";
 import { TERMS, sessionOptions } from "@/lib/academic";
 import { site } from "@/lib/site";
 
+// The child last being looked at, kept across the Paystack redirect so a
+// payment made for a child is confirmed for that child, not the account holder.
+const WARD_KEY = "premavic.ward";
+
 export default function StudentDashboard() {
   const { me, loading, error, refresh } = usePortal("student");
+  const [active, setActive] = useState(null); // null = the account's own student
+  const [restored, setRestored] = useState(false);
+
+  // Restore the chosen child only once the account (and its children) is
+  // loaded, and only if that child still belongs to this account.
+  useEffect(() => {
+    if (!me) return;
+    let saved = null;
+    try {
+      saved = localStorage.getItem(WARD_KEY);
+    } catch {
+      /* private mode */
+    }
+    const valid = saved && me.children?.some((c) => c.id === saved) ? saved : null;
+    setActiveStudent(valid);
+    setActive(valid);
+    setRestored(true);
+    return () => setActiveStudent(null);
+  }, [me]);
 
   if (loading) return <section className="section"><div className="wrap"><Loading /></div></section>;
   if (error) return <PortalMessage kind="error">{error}</PortalMessage>;
-  if (!me?.bioComplete) return <section className="section"><div className="wrap"><Loading /></div></section>;
+  if (!me?.bioComplete || !restored) return <section className="section"><div className="wrap"><Loading /></div></section>;
 
-  const campus = site.campuses.find((c) => c.id === me.placement?.campus);
+  const activeId = active || me.uid;
+  const isSelf = activeId === me.uid;
+  const child = isSelf ? null : me.children?.find((c) => c.id === activeId);
+  const campus = site.campuses.find((c) => c.id === (isSelf ? me.placement?.campus : child?.campus));
+  const shownClass = isSelf ? me.placement?.class : child?.class;
+
+  function choose(id) {
+    // Set the header before the sections below mount and start fetching.
+    const ward = id === me.uid ? null : id;
+    setActiveStudent(ward);
+    setActive(ward);
+    try {
+      if (ward) localStorage.setItem(WARD_KEY, ward);
+      else localStorage.removeItem(WARD_KEY);
+    } catch {
+      /* private mode */
+    }
+  }
 
   return (
     <PortalShell
       me={me}
-      title={me.name || "Student & parent portal"}
-      subtitle={`${me.placement?.class || ""}${campus ? ` · ${campus.name}` : ""}`}
+      title={child?.name || me.name || "Student & parent portal"}
+      subtitle={`${shownClass || ""}${campus ? ` · ${campus.name}` : ""}`}
     >
       <div className="portal-stack">
-        <StudentFees />
-        <Pin me={me} />
-        <CheckResult me={me} />
-        <BioSummary me={me} />
+        <ChildrenPanel selfId={me.uid} selfName={me.name} active={activeId} onSelect={choose} />
+        <div key={activeId} className="portal-stack">
+          <StudentFees />
+          <Pin me={me} />
+          <CheckResult me={me} />
+          {isSelf && <BioSummary me={me} />}
+        </div>
         <section className="panel" id="password">
           <PasswordForm me={me} onChanged={refresh} />
         </section>
@@ -205,6 +249,7 @@ function CheckResult({ me }) {
           email={me.email}
           result={shown.result}
           signature={shown.headSignature}
+          passport={shown.passport}
           printable
         />
       )}

@@ -1,25 +1,27 @@
-// /api/student/fees
-//   GET                          -> { bills, owed, reminders, paymentsEnabled }
+// /api/student/fees   (acts for the child in X-Student-Id, if one is set)
+//   GET                            -> { bills, owed, reminders, paymentsEnabled }
 //   POST { action:"pay", itemIds } -> { url, reference }   start a Paystack checkout
-//   POST { reference }           -> confirm a payment Paystack sent the parent back with
+//   POST { reference }             -> confirm a payment Paystack sent the parent back with
 
-import { route, body, ok, callerWithRole, ApiError } from "@/lib/server/api";
+import { route, body, ok, callerWithRole, studentFor, ApiError } from "@/lib/server/api";
 import { billsForStudent, remindersFor, startFeeCheckout, redeemFeePayment } from "@/lib/server/fees";
 import { paystackConfigured } from "@/lib/server/paystack";
 
 export const GET = route(async (request) => {
   const me = await callerWithRole(request, "student");
-  const { bills, owed } = await billsForStudent(me.uid);
+  const sid = await studentFor(request, me);
+  const { bills, owed } = await billsForStudent(sid);
   return ok({
     bills,
     owed,
-    reminders: await remindersFor(me.uid),
+    reminders: await remindersFor(sid),
     paymentsEnabled: paystackConfigured(),
   });
 });
 
 export const POST = route(async (request) => {
   const me = await callerWithRole(request, "student");
+  const sid = await studentFor(request, me);
   const data = await body(request);
 
   if (data.action === "pay") {
@@ -29,7 +31,7 @@ export const POST = route(async (request) => {
     const origin = new URL(request.url).origin;
     return ok(
       await startFeeCheckout({
-        uid: me.uid,
+        uid: sid,
         email: me.email,
         itemIds: data.itemIds.map(String),
         callbackUrl: `${origin}/portal/student?payment=fees`,
@@ -38,6 +40,6 @@ export const POST = route(async (request) => {
   }
 
   if (!data.reference) throw new ApiError("Choose the bills to pay.", 400);
-  await redeemFeePayment(me.uid, String(data.reference));
-  return ok({ ...(await billsForStudent(me.uid)) });
+  await redeemFeePayment(sid, String(data.reference));
+  return ok({ ...(await billsForStudent(sid)) });
 });

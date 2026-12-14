@@ -1,10 +1,10 @@
-// /api/student/pin
-//   GET   -> { session, price, hasPin, paymentsEnabled }
+// /api/student/pin      (acts for the child in X-Student-Id, if one is set)
+//   GET   -> { session, price, hasPin, paymentsEnabled, pendingReference }
 //   POST  { action:"start" }        open a Paystack checkout for this session's PIN
 //   POST  { reference }             verify a Paystack payment, return the new PIN
 //   POST  { action:"regenerate" }   replace a lost PIN for this session
 
-import { route, body, ok, callerWithRole, ApiError } from "@/lib/server/api";
+import { route, body, ok, callerWithRole, studentFor, ApiError } from "@/lib/server/api";
 import { pinPrice } from "@/lib/server/portal";
 import {
   pinRecord,
@@ -19,12 +19,13 @@ import { currentSession } from "@/lib/academic";
 
 export const GET = route(async (request) => {
   const me = await callerWithRole(request, "student");
+  const sid = await studentFor(request, me);
   const session = currentSession();
-  const pending = await pendingPayment(me.uid, session);
+  const pending = await pendingPayment(sid, session);
   return ok({
     session,
     price: await pinPrice(),
-    hasPin: Boolean(await pinRecord(me.uid, session)),
+    hasPin: Boolean(await pinRecord(sid, session)),
     paymentsEnabled: paymentsEnabled(),
     pendingReference: pending?.reference || null,
   });
@@ -32,26 +33,27 @@ export const GET = route(async (request) => {
 
 // The amount and metadata are set here, on the server, so the browser cannot
 // choose its own price. redeemPayment() then insists on this exact metadata.
-async function startCheckout(me, request) {
+async function startCheckout(sid, me, request) {
   if (!paymentsEnabled()) throw new ApiError("Online payment is coming soon.", 503);
   const session = currentSession();
-  if (await pinRecord(me.uid, session)) {
-    throw new ApiError("You already have a PIN for this session.", 409);
+  if (await pinRecord(sid, session)) {
+    throw new ApiError("This student already has a PIN for this session.", 409);
   }
   const origin = new URL(request.url).origin;
   return initializeTransaction({
     email: me.email,
     amountNaira: await pinPrice(),
     purpose: PIN_PURPOSE,
-    metadata: { uid: me.uid, session },
+    metadata: { uid: sid, session },
     callbackUrl: `${origin}/portal/student`,
   });
 }
 
 export const POST = route(async (request) => {
   const me = await callerWithRole(request, "student");
+  const sid = await studentFor(request, me);
   const data = await body(request);
-  if (data.action === "start") return ok(await startCheckout(me, request));
-  if (data.action === "regenerate") return ok(await regeneratePin(me.uid, me.email));
-  return ok(await redeemPayment(me.uid, me.email, data.reference));
+  if (data.action === "start") return ok(await startCheckout(sid, me, request));
+  if (data.action === "regenerate") return ok(await regeneratePin(sid, me.email));
+  return ok(await redeemPayment(sid, me.email, data.reference));
 });

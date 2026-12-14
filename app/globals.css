@@ -918,6 +918,11 @@ p { margin: 0; text-wrap: pretty; }
 .signature-current img { max-width: 100%; max-height: 10rem; border: 1px solid var(--line); border-radius: var(--r-primary); background: var(--white); padding: 0.5rem; }
 .signature-canvas { width: 100%; height: auto; aspect-ratio: 3 / 1; background: var(--white); border: 2px dashed var(--line); border-radius: var(--r-primary); touch-action: none; cursor: crosshair; }
 
+/* Passport photographs */
+.result-passport { width: 4.5rem; height: 5.6rem; object-fit: cover; border: 1px solid var(--line); border-radius: var(--r-primary); }
+.passport-preview img { width: 9rem; height: 11.25rem; object-fit: cover; border: 1px solid var(--line); border-radius: var(--r-primary); }
+.passport-editor .panel-actions label { cursor: pointer; }
+
 /* Rankings */
 .ranking { display: grid; gap: 1.25rem; }
 

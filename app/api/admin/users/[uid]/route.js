@@ -26,6 +26,7 @@ import {
   headSignature,
 } from "@/lib/server/portal";
 import { billsForStudent } from "@/lib/server/fees";
+import { passportFor } from "@/lib/server/passports";
 import {
   currentSession,
   assignableSessions,
@@ -34,15 +35,27 @@ import {
 
 async function load(uid) {
   const user = await read(`users/${uid}`);
-  if (!user) throw new ApiError("No account with that ID.", 404);
-  return user;
+  if (user) return user;
+  // A child (ward) on a parent's account has no sign-in: it exists only as a
+  // student record, linked to the parent by parentUid.
+  const student = await read(`students/${uid}`);
+  if (student?.parentUid) {
+    return {
+      role: "student",
+      email: student.email,
+      name: student.bio?.fullName || "",
+      isWard: true,
+      parentUid: student.parentUid,
+    };
+  }
+  throw new ApiError("No account with that ID.", 404);
 }
 
 export const GET = route(async (request, { params }) => {
   await callerWithRole(request, "admin");
   const { uid } = await params;
   const user = await load(uid);
-  const out = { uid, ...user };
+  const out = { uid, ...user, isWard: Boolean(user.isWard) };
 
   if (user.role === "student") {
     const student = (await read(`students/${uid}`)) || {};
@@ -65,6 +78,7 @@ export const GET = route(async (request, { params }) => {
     );
     out.results = results;
     out.headSignature = await headSignature();
+    out.passport = await passportFor(uid);
     out.fees = await billsForStudent(uid);
 
     const pins = (await read("pins")) || {};
@@ -94,6 +108,9 @@ export const PATCH = route(async (request, { params }) => {
   const changes = {};
 
   if (typeof data.disabled === "boolean") {
+    if (user.isWard) {
+      throw new ApiError("A child has no sign-in of their own. Disable the parent account instead.", 400);
+    }
     if (user.role === "admin" && data.disabled) {
       throw new ApiError("Administrators cannot be disabled here.", 400);
     }
@@ -131,7 +148,7 @@ export const PATCH = route(async (request, { params }) => {
       const bio = { ...current, ...cleanBio(data.bio, fields) };
       patch.bio = bio;
       patch.bioComplete = bioIsComplete(bio, fields);
-      if (bio.fullName) await update(`users/${uid}`, { name: bio.fullName });
+      if (bio.fullName && !user.isWard) await update(`users/${uid}`, { name: bio.fullName });
       changes.bio = true;
     }
     if (Object.keys(patch).length) await update(`students/${uid}`, patch);
@@ -164,6 +181,9 @@ export const POST = route(async (request, { params }) => {
   const data = await body(request);
 
   if (data.action !== "reset-password") throw new ApiError("Unknown action.", 400);
+  if (user.isWard) {
+    throw new ApiError("A child signs in through the parent's account, so they have no separate password.", 400);
+  }
   if (user.role === "admin" && uid !== admin.uid) {
     throw new ApiError("Administrators change their own password from their dashboard.", 403);
   }
@@ -177,10 +197,41 @@ export const POST = route(async (request, { params }) => {
   return ok({ password, note: "Give this password to the user. It is shown only once." });
 });
 
+/** Remove everything filed under one student. Returns how many results went. */
+async function purgeStudent(uid) {
+  let results = 0;
+  const all = (await read("results")) || {};
+  for (const [sKey, terms] of Object.entries(all)) {
+    for (const [term, byStudent] of Object.entries(terms || {})) {
+      if (byStudent?.[uid]) {
+        await remove(`results/${sKey}/${term}/${uid}`);
+        results += 1;
+      }
+    }
+  }
+
+  const pins = (await read("pins")) || {};
+  for (const [sKey, byStudent] of Object.entries(pins)) {
+    if (byStudent?.[uid]) await remove(`pins/${sKey}/${uid}`);
+  }
+
+  // A fee is paid per student, so drop this student's payments from every bill.
+  const payments = (await read("feePayments")) || {};
+  for (const feeId of Object.keys(payments)) {
+    if (payments[feeId]?.[uid]) await remove(`feePayments/${feeId}/${uid}`);
+  }
+
+  await remove(`pinAttempts/${uid}`);
+  await remove(`students/${uid}`);
+  await remove(`passports/${uid}`);
+  await remove(`reminders/${uid}`);
+  return results;
+}
+
 /**
  * Delete an account for good: the sign-in itself, the account record, and
  * everything filed under the person — bio data, results in every session,
- * PINs, subject lists they own.
+ * PINs, subject lists they own, and any children on the account.
  *
  * Administrators cannot be deleted here. The portal seeds exactly two of
  * them, and an admin who could delete admins could lock everyone out of the
@@ -215,21 +266,26 @@ export const DELETE = route(async (request, { params }) => {
   const summary = { email: user.email, role: user.role, name: user.name || null, results: 0 };
 
   if (user.role === "student") {
-    const all = (await read("results")) || {};
-    for (const [sKey, terms] of Object.entries(all)) {
-      for (const [term, byStudent] of Object.entries(terms || {})) {
-        if (byStudent?.[uid]) {
-          await remove(`results/${sKey}/${term}/${uid}`);
-          summary.results += 1;
-        }
+    summary.results += await purgeStudent(uid);
+
+    // Deleting a parent's account takes their children with it, along with
+    // each child's results and passport.
+    if (!user.isWard) {
+      const students = (await read("students")) || {};
+      const wards = Object.entries(students)
+        .filter(([, s]) => s.parentUid === uid)
+        .map(([childId]) => childId);
+      summary.wards = wards.length;
+      for (const childId of wards) {
+        summary.results += await purgeStudent(childId);
+      }
+
+      // Children still waiting for approval go as well.
+      const requests = (await read("wardRequests")) || {};
+      for (const [requestId, r] of Object.entries(requests)) {
+        if (r.parentUid === uid) await remove(`wardRequests/${requestId}`);
       }
     }
-    const pins = (await read("pins")) || {};
-    for (const [sKey, byStudent] of Object.entries(pins)) {
-      if (byStudent?.[uid]) await remove(`pins/${sKey}/${uid}`);
-    }
-    await remove(`pinAttempts/${uid}`);
-    await remove(`students/${uid}`);
   }
 
   if (user.role === "staff") {
@@ -238,16 +294,18 @@ export const DELETE = route(async (request, { params }) => {
     await remove(`staff/${uid}`);
   }
 
-  // The account record last: while it exists the user still resolves, and if
-  // anything above fails we have not left a half-deleted person signed in.
-  await remove(`users/${uid}`);
+  if (!user.isWard) {
+    // The account record last: while it exists the user still resolves, and if
+    // anything above fails we have not left a half-deleted person signed in.
+    await remove(`users/${uid}`);
 
-  try {
-    await adminAuth().deleteUser(uid);
-  } catch (err) {
-    // Already gone from Auth (a half-finished earlier delete) is fine; the
-    // database side is what makes the account usable.
-    if (err?.code !== "auth/user-not-found") throw err;
+    try {
+      await adminAuth().deleteUser(uid);
+    } catch (err) {
+      // Already gone from Auth (a half-finished earlier delete) is fine; the
+      // database side is what makes the account usable.
+      if (err?.code !== "auth/user-not-found") throw err;
+    }
   }
 
   await audit(admin.email, "delete-user", { uid, ...summary });

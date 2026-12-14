@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { api } from "@/lib/firebase";
 import { usePortal, PortalShell, PortalMessage, Loading, Notice, useAction } from "@/components/portal/PortalShell";
 import ResultSheet from "@/components/portal/ResultSheet";
+import PassportEditor from "@/components/portal/PassportEditor";
 import { CLASSES, GRADUATED, MAX_SCORES, caOf, classroomId, classroomLabel, assignableSessions } from "@/lib/academic";
 import { site } from "@/lib/site";
 
@@ -77,8 +78,16 @@ export default function AdminUser({ params }) {
             <h2>Account</h2>
             <dl className="details">
               <dt>Type</dt>
-              <dd>{isStudent ? "Student / parent" : isStaff ? "Staff" : "Administrator"}</dd>
-              <dt>Email</dt>
+              <dd>
+                {user.isWard
+                  ? "Child on a student / parent account"
+                  : isStudent
+                    ? "Student / parent"
+                    : isStaff
+                      ? "Staff"
+                      : "Administrator"}
+              </dd>
+              <dt>{user.isWard ? "Parent account" : "Email"}</dt>
               <dd>{user.email}</dd>
               <dt>Created</dt>
               <dd>{user.createdAt ? new Date(user.createdAt).toLocaleDateString("en-GB") : "—"}</dd>
@@ -86,12 +95,12 @@ export default function AdminUser({ params }) {
               <dd>{user.disabled ? "Disabled" : "Active"}</dd>
             </dl>
             <div className="panel-actions">
-              {user.role !== "admin" && (
+              {user.role !== "admin" && !user.isWard && (
                 <button type="button" className="btn btn-outline btn-sm" onClick={resetPassword} disabled={act.busy}>
                   Reset password
                 </button>
               )}
-              {user.role !== "admin" && (
+              {user.role !== "admin" && !user.isWard && (
                 <button
                   type="button"
                   className={`btn btn-sm ${user.disabled ? "btn-primary" : "btn-caution"}`}
@@ -206,6 +215,8 @@ export default function AdminUser({ params }) {
                 )}
               </section>
 
+              <PassportEditor studentId={uid} name={user.student?.bio?.fullName} />
+
               <BioPanel user={user} onSave={(bio) => patch({ bio }, "Bio data saved.")} busy={act.busy} />
 
               <section className="panel">
@@ -283,6 +294,7 @@ export default function AdminUser({ params }) {
                       result={r}
                       name={user.student?.bio?.fullName}
                       signature={user.headSignature}
+                      passport={user.passport}
                       onSaved={load}
                     />
                   ))
@@ -327,7 +339,21 @@ function DeletePanel({ user, uid }) {
     <section className="panel panel-danger">
       <h2>Delete this account</h2>
       <p className="field-note">
-        {user.role === "student" ? (
+        {user.isWard ? (
+          <>
+            This removes the child from their parent&rsquo;s account, along with the bio
+            data and{" "}
+            {results ? (
+              <strong>
+                {results} {results === 1 ? "result" : "results"}
+              </strong>
+            ) : (
+              "any results"
+            )}{" "}
+            and the passport photograph. The parent keeps their own sign-in. It cannot be
+            undone.
+          </>
+        ) : user.role === "student" ? (
           <>
             This removes the sign-in, the bio data and{" "}
             {results ? (
@@ -337,8 +363,9 @@ function DeletePanel({ user, uid }) {
             ) : (
               "any results"
             )}{" "}
-            for every session, along with any result-checker PINs bought. It cannot be
-            undone. To keep the records but stop the sign-in, disable the account instead.
+            for every session, along with any result-checker PINs bought and any children
+            on the account. It cannot be undone. To keep the records but stop the sign-in,
+            disable the account instead.
           </>
         ) : (
           <>
@@ -395,7 +422,7 @@ function DeletePanel({ user, uid }) {
   );
 }
 
-function ResultBlock({ uid, result, name, signature, onSaved }) {
+function ResultBlock({ uid, result, name, signature, passport, onSaved }) {
   const [editing, setEditing] = useState(false);
   const entries = Object.entries(result.subjects || {})
     .map(([id, s]) => ({ id, ...s, ca: caOf(s) ?? "" }))
@@ -435,7 +462,7 @@ function ResultBlock({ uid, result, name, signature, onSaved }) {
   if (!editing) {
     return (
       <div>
-        <ResultSheet session={result.session} term={result.term} name={name} result={result} signature={signature} />
+        <ResultSheet session={result.session} term={result.term} name={name} result={result} signature={signature} passport={passport} />
         <p className="muted result-by">
           Last saved by {result.updatedBy || "—"}
           {result.updatedAt ? `, ${new Date(result.updatedAt).toLocaleString("en-GB")}` : ""}

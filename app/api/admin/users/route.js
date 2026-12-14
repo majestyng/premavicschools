@@ -153,5 +153,24 @@ export const GET = route(async (request) => {
     return row;
   });
 
+  // Children on a parent's account have a student record but no sign-in of
+  // their own, so they are not in `users`. List them with the students anyway,
+  // under the parent's email, so the admin can manage their class and photo.
+  for (const [uid, s] of Object.entries(students)) {
+    if (users[uid] || !s.parentUid) continue;
+    rows.push({
+      uid,
+      email: s.email,
+      role: "student",
+      name: s.bio?.fullName || "",
+      disabled: false,
+      campus: s.campus,
+      class: placement(s, session).class,
+      bioComplete: !!s.bioComplete,
+      isWard: true,
+      parentUid: s.parentUid,
+    });
+  }
+
   return ok({ users: rows, session, classes: CLASSES });
 });

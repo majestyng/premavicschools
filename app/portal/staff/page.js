@@ -9,6 +9,8 @@ import { api } from "@/lib/firebase";
 import { usePortal, PortalShell, PortalMessage, Loading, Notice, useAction } from "@/components/portal/PortalShell";
 import PasswordForm from "@/components/portal/PasswordForm";
 import RankingView from "@/components/portal/RankingView";
+import ChildRequests from "@/components/portal/ChildRequests";
+import PassportEditor from "@/components/portal/PassportEditor";
 import { TERMS, MAX_SCORES, classroomLabel, caOf, scoreTotal, gradeFor } from "@/lib/academic";
 import { site } from "@/lib/site";
 
@@ -27,8 +29,13 @@ export default function StaffDashboard() {
           You have not been assigned a classroom yet. An administrator needs to do this
           before you can see subjects, upload results or view rankings.
         </Notice>
-        <div className="panel portal-narrow">
-          <PasswordForm me={me} onChanged={refresh} />
+        <div className="portal-stack">
+          <div className="panel">
+            <ChildRequests />
+          </div>
+          <div className="panel portal-narrow">
+            <PasswordForm me={me} onChanged={refresh} />
+          </div>
         </div>
       </PortalShell>
     );
@@ -38,6 +45,7 @@ export default function StaffDashboard() {
     { id: "subjects", label: "Subjects" },
     { id: "results", label: "Upload results" },
     { id: "ranking", label: "Ranking" },
+    { id: "requests", label: "Child requests" },
     { id: "account", label: "My password" },
   ];
 
@@ -64,19 +72,22 @@ export default function StaffDashboard() {
         </div>
       ) : (
         <>
-          <div className="field portal-termpick">
-            <label htmlFor="term">Term</label>
-            <select id="term" value={term} onChange={(e) => setTerm(e.target.value)}>
-              {TERMS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-            </select>
-            <span className="field-note">
-              Subjects and results are kept separately for each term and session.
-            </span>
-          </div>
+          {tab !== "requests" && (
+            <div className="field portal-termpick">
+              <label htmlFor="term">Term</label>
+              <select id="term" value={term} onChange={(e) => setTerm(e.target.value)}>
+                {TERMS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+              </select>
+              <span className="field-note">
+                Subjects and results are kept separately for each term and session.
+              </span>
+            </div>
+          )}
 
           {tab === "subjects" && <Subjects term={term} />}
           {tab === "results" && <Results term={term} />}
           {tab === "ranking" && <RankingView classroom={me.classroom} session={me.session} term={term} />}
+          {tab === "requests" && <ChildRequests />}
         </>
       )}
     </PortalShell>
@@ -195,6 +206,14 @@ function Results({ term }) {
       </div>
 
       {act.error && <Notice kind="error">{act.error}</Notice>}
+
+      {chosen && (
+        <PassportEditor
+          key={chosen}
+          studentId={chosen}
+          name={students.find((s) => s.uid === chosen)?.name}
+        />
+      )}
 
       {chosen && !sheet && <Loading what="Loading result" />}
 

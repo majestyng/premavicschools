@@ -5,6 +5,7 @@
 import { route, caller, ok } from "@/lib/server/api";
 import { read } from "@/lib/server/firebase-admin";
 import { bioFields, bioIsComplete, placement, pinPrice } from "@/lib/server/portal";
+import { childrenOf } from "@/lib/server/wards";
 import { currentSession, sessionKey } from "@/lib/academic";
 
 export const GET = route(async (request) => {
@@ -30,6 +31,7 @@ export const GET = route(async (request) => {
       bioComplete: bioIsComplete(bio, fields),
       placement: placement(student, session),
       name: bio.fullName || "",
+      children: await childrenOf(c.uid),
       pinPrice: await pinPrice(),
       hasPin: Boolean(await read(`pins/${sessionKey(session)}/${c.uid}`)),
     });

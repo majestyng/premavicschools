@@ -15,6 +15,7 @@ export default function ResultSheet({
   email,
   result,
   signature,
+  passport,
   printable = false,
 }) {
   const [pdfBusy, setPdfBusy] = useState(false);
@@ -35,7 +36,7 @@ export default function ResultSheet({
     setPdfError("");
     try {
       const { downloadResultPdf } = await import("@/lib/resultPdf");
-      await downloadResultPdf({ session, term, name, email, result, signature });
+      await downloadResultPdf({ session, term, name, email, result, signature, passport });
     } catch {
       setPdfError("The PDF could not be created. Please try the Print button instead.");
     } finally {
@@ -52,6 +53,10 @@ export default function ResultSheet({
             {term} term result &middot; {session} session
           </h3>
         </div>
+        {passport && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img className="result-passport" src={passport} alt={`Passport photograph of ${name || "the student"}`} />
+        )}
         {printable && (
           <div className="result-tools no-print">
             <button
