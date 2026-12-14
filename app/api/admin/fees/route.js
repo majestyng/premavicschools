@@ -1,12 +1,12 @@
 // /api/admin/fees
 //   GET   -> { items, defaulters }   every fee, who has paid, who has not, and who owes
-//   POST  -> { name, amount, kind:"school"|"other", class, campus, session }
+//   POST  -> { name, amount, kind:"school"|"other", class, campus, session, term }
 
 import { route, body, ok, callerWithRole, ApiError } from "@/lib/server/api";
 import { adminDb } from "@/lib/server/firebase-admin";
 import { audit, isCampus, isClass } from "@/lib/server/portal";
 import { feeReport, cleanItem, ALL_CLASSES, ALL_CAMPUSES } from "@/lib/server/fees";
-import { assignableSessions, currentSession, GRADUATED } from "@/lib/academic";
+import { assignableSessions, currentSession, GRADUATED, isTerm } from "@/lib/academic";
 
 export const GET = route(async (request) => {
   await callerWithRole(request, "admin");
@@ -32,9 +32,11 @@ export const POST = route(async (request) => {
   if (!assignableSessions().includes(session)) {
     throw new ApiError("Choose this session or the next one.", 400);
   }
+  const term = data.term || "1st";
+  if (!isTerm(term)) throw new ApiError("Choose 1st, 2nd or 3rd term.", 400);
 
   const ref = adminDb().ref("fees").push();
-  const value = { ...item, class: cls, campus, session, createdAt: Date.now(), createdBy: admin.email };
+  const value = { ...item, class: cls, campus, session, term, createdAt: Date.now(), createdBy: admin.email };
   await ref.set(value);
   await audit(admin.email, "fee-created", { id: ref.key, ...value });
   return ok({ id: ref.key });

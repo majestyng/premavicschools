@@ -1,21 +1,32 @@
 "use client";
 
-// Administrator: school fees and other fees. Set any price, name any other
-// fee, see who has paid and who has not, and remind parents who owe money.
+// Administrator: school fees and other fees, set for each term. Set any price,
+// name any other fee, reapply last term's fees to the next term, see who has
+// paid and who has not, and remind parents who owe money.
 
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/firebase";
 import { useAction, Loading, Notice } from "@/components/portal/PortalShell";
-import { CLASSES, GRADUATED, assignableSessions } from "@/lib/academic";
+import {
+  CLASSES,
+  GRADUATED,
+  TERMS,
+  assignableSessions,
+  currentSession,
+  sessionOptions,
+} from "@/lib/academic";
 import { site } from "@/lib/site";
 
 const teachable = CLASSES.filter((c) => c !== GRADUATED);
 const naira = (n) => `₦${Number(n || 0).toLocaleString()}`;
+const termLabel = (id) => TERMS.find((t) => t.id === id)?.label || id;
 
 export default function FeesAdmin() {
   const [report, setReport] = useState(null);
   const [error, setError] = useState("");
-  const [view, setView] = useState("items"); // items | paid | defaulters
+  const [view, setView] = useState("items"); // items | defaulters
+  const [session, setSession] = useState(currentSession());
+  const [term, setTerm] = useState(TERMS[0].id);
   const [selected, setSelected] = useState(null);
   const [sent, setSent] = useState("");
   const act = useAction();
@@ -31,10 +42,17 @@ export default function FeesAdmin() {
     load();
   }, []);
 
+  const sessions = sessionOptions(2026);
+
+  const shown = useMemo(
+    () => (report ? report.items.filter((i) => i.session === session && i.term === term) : []),
+    [report, session, term]
+  );
+
   if (error) return <Notice kind="error">{error}</Notice>;
   if (!report) return <Loading what="Loading fees" />;
 
-  const item = report.items.find((i) => i.id === selected) || null;
+  const item = shown.find((i) => i.id === selected) || null;
 
   async function remind(uids) {
     setSent("");
@@ -46,11 +64,28 @@ export default function FeesAdmin() {
 
   return (
     <>
-      <FeeForm onSaved={load} />
+      <div className="form-row portal-termpick">
+        <div className="field">
+          <label htmlFor="fees-session">Session</label>
+          <select id="fees-session" value={session} onChange={(e) => { setSession(e.target.value); setSelected(null); }}>
+            {sessions.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="fees-term">Term</label>
+          <select id="fees-term" value={term} onChange={(e) => { setTerm(e.target.value); setSelected(null); }}>
+            {TERMS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+          </select>
+        </div>
+      </div>
+
+      <ReapplyFees sessions={sessions} onDone={load} />
+
+      <FeeForm key={`${session}-${term}`} session={session} term={term} onSaved={load} />
 
       <div className="gallery-toggle" role="group" aria-label="Fee views" style={{ marginTop: "2rem" }}>
         <button type="button" className="gallery-chip" aria-selected={view === "items"} onClick={() => setView("items")}>
-          Fees and payments
+          Fees for {termLabel(term)}, {session}
         </button>
         <button type="button" className="gallery-chip" aria-selected={view === "defaulters"} onClick={() => setView("defaulters")}>
           Defaulters <span>{report.defaulters.length}</span>
@@ -59,8 +94,8 @@ export default function FeesAdmin() {
 
       {view === "items" && (
         <section className="panel">
-          {report.items.length === 0 ? (
-            <Notice>No fees yet. Add school fees or another fee above.</Notice>
+          {shown.length === 0 ? (
+            <Notice>No fees for {termLabel(term)}, {session} yet. Add them above, or reapply them from another term.</Notice>
           ) : (
             <>
               <div className="table-scroll">
@@ -71,7 +106,6 @@ export default function FeesAdmin() {
                       <th>Kind</th>
                       <th>Class</th>
                       <th>Campus</th>
-                      <th>Session</th>
                       <th>Amount</th>
                       <th>Paid</th>
                       <th>Unpaid</th>
@@ -79,7 +113,7 @@ export default function FeesAdmin() {
                     </tr>
                   </thead>
                   <tbody>
-                    {report.items.map((i) => (
+                    {shown.map((i) => (
                       <FeeRow key={i.id} item={i} onChanged={load} onOpen={() => setSelected(i.id)} />
                     ))}
                   </tbody>
@@ -88,7 +122,7 @@ export default function FeesAdmin() {
 
               {item && (
                 <div className="event-day-panel" style={{ textAlign: "left", margin: "1.5rem 0 0" }}>
-                  <h3>{item.name} · {item.session}</h3>
+                  <h3>{item.name} · {termLabel(item.term)}, {item.session}</h3>
                   <div className="split">
                     <div>
                       <h4>Paid ({item.paid.length})</h4>
@@ -162,6 +196,79 @@ export default function FeesAdmin() {
   );
 }
 
+function ReapplyFees({ sessions, onDone }) {
+  const [fromSession, setFromSession] = useState(currentSession());
+  const [fromTerm, setFromTerm] = useState("1st");
+  const [toSession, setToSession] = useState(currentSession());
+  const [toTerm, setToTerm] = useState("2nd");
+  const [result, setResult] = useState("");
+  const act = useAction();
+  const targets = assignableSessions();
+
+  async function reapply(e) {
+    e.preventDefault();
+    setResult("");
+    const out = await act.run(() =>
+      api("/api/admin/fees/copy", {
+        method: "POST",
+        body: { fromSession, fromTerm, toSession, toTerm },
+      })
+    );
+    if (out) {
+      setResult(
+        `${out.copied} ${out.copied === 1 ? "fee" : "fees"} copied to ${termLabel(toTerm)}, ${toSession}.` +
+          (out.skipped ? ` ${out.skipped} already on that term, so left as they were.` : "") +
+          " Now edit any prices that have changed."
+      );
+      onDone();
+    }
+  }
+
+  return (
+    <form className="form" onSubmit={reapply} noValidate>
+      <h2>Reapply fees to another term</h2>
+      <p className="field-note">
+        Copy every fee from one term to another, with the same names and prices. For example,
+        reapply 1st term to 2nd term, or 1st or 2nd term to 3rd term. Then change any prices
+        that have gone up.
+      </p>
+      <div className="form-row">
+        <div className="field">
+          <label htmlFor="from-session">From session</label>
+          <select id="from-session" value={fromSession} onChange={(e) => setFromSession(e.target.value)}>
+            {sessions.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="from-term">From term</label>
+          <select id="from-term" value={fromTerm} onChange={(e) => setFromTerm(e.target.value)}>
+            {TERMS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+          </select>
+        </div>
+      </div>
+      <div className="form-row">
+        <div className="field">
+          <label htmlFor="to-session">To session</label>
+          <select id="to-session" value={toSession} onChange={(e) => setToSession(e.target.value)}>
+            {targets.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="to-term">To term</label>
+          <select id="to-term" value={toTerm} onChange={(e) => setToTerm(e.target.value)}>
+            {TERMS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+          </select>
+        </div>
+      </div>
+      {act.error && <p className="form-status" data-state="error" role="alert">{act.error}</p>}
+      {result && <p className="form-status" data-state="success" role="status">{result}</p>}
+      <button type="submit" className="btn btn-primary" disabled={act.busy}>
+        {act.busy ? "Copying…" : "Reapply fees"}
+      </button>
+    </form>
+  );
+}
+
 function FeeRow({ item, onChanged, onOpen }) {
   const [editing, setEditing] = useState(false);
   const [amount, setAmount] = useState(item.amount);
@@ -188,7 +295,6 @@ function FeeRow({ item, onChanged, onOpen }) {
       <td>{item.kind === "school" ? "School fees" : "Other"}</td>
       <td>{item.class}</td>
       <td>{item.campus === "all" ? "All campuses" : site.campuses.find((c) => c.id === item.campus)?.state}</td>
-      <td>{item.session}</td>
       <td>
         {editing ? (
           <form className="inline-form" onSubmit={saveAmount}>
@@ -222,30 +328,29 @@ function FeeRow({ item, onChanged, onOpen }) {
   );
 }
 
-function FeeForm({ onSaved }) {
+function FeeForm({ session, term, onSaved }) {
   const [kind, setKind] = useState("school");
   const [cls, setCls] = useState("All classes");
-  const sessions = assignableSessions();
   const act = useAction();
-
-  const classes = useMemo(() => ["All classes", ...teachable], []);
 
   async function onSubmit(e) {
     e.preventDefault();
     const form = e.currentTarget;
     const f = Object.fromEntries(new FormData(form).entries());
-    const out = await act.run(() =>
-      api("/api/admin/fees", {
-        method: "POST",
-        body: {
-          kind,
-          name: kind === "school" ? (f.name || "School fees") : f.name,
-          amount: f.amount,
-          class: cls,
-          campus: f.campus,
-          session: f.session,
-        },
-      }),
+    const out = await act.run(
+      () =>
+        api("/api/admin/fees", {
+          method: "POST",
+          body: {
+            kind,
+            name: kind === "school" ? (f.name || "School fees") : f.name,
+            amount: f.amount,
+            class: cls,
+            campus: f.campus,
+            session,
+            term,
+          },
+        }),
       "Fee saved."
     );
     if (out) {
@@ -258,7 +363,7 @@ function FeeForm({ onSaved }) {
 
   return (
     <form className="form" onSubmit={onSubmit} noValidate>
-      <h2>Add a fee</h2>
+      <h2>Add a fee for {termLabel(term)}, {session}</h2>
       <p className="field-note">
         School fees can be set per class, or for all classes. Other fees can be named anything
         (uniform, swimming, a trip). Parents pay them on their portal.
@@ -284,27 +389,19 @@ function FeeForm({ onSaved }) {
           <input id="fee-amount" name="amount" type="number" min="1" step="1" required />
         </div>
         <div className="field">
-          <label htmlFor="fee-session">Session</label>
-          <select id="fee-session" name="session" defaultValue={sessions[0]}>
-            {sessions.map((s, i) => <option key={s} value={s}>{s}{i === 0 ? " (current)" : " (next)"}</option>)}
+          <label htmlFor="fee-class">Class</label>
+          <select id="fee-class" value={cls} onChange={(e) => setCls(e.target.value)}>
+            {["All classes", ...teachable].map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </div>
       </div>
 
-      <div className="form-row">
-        <div className="field">
-          <label htmlFor="fee-class">Class</label>
-          <select id="fee-class" value={cls} onChange={(e) => setCls(e.target.value)}>
-            {classes.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor="fee-campus">Campus</label>
-          <select id="fee-campus" name="campus" defaultValue="all">
-            <option value="all">All campuses</option>
-            {site.campuses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-        </div>
+      <div className="field">
+        <label htmlFor="fee-campus">Campus</label>
+        <select id="fee-campus" name="campus" defaultValue="all">
+          <option value="all">All campuses</option>
+          {site.campuses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
       </div>
 
       {act.error && <p className="form-status" data-state="error" role="alert">{act.error}</p>}

@@ -1,18 +1,24 @@
 "use client";
 
-// Administrator: choose a student or parent, then change the status of any of
-// their school fee or other fee bills between paid and unpaid.
+// Administrator: search for a student or parent, pick the session and term,
+// then change the status of their school fee and other fee bills between paid
+// and unpaid.
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/firebase";
 import { useAction, Loading, Notice } from "@/components/portal/PortalShell";
+import { TERMS, currentSession, sessionOptions } from "@/lib/academic";
 import { site } from "@/lib/site";
 
 const naira = (n) => `₦${Number(n || 0).toLocaleString()}`;
+const termLabel = (id) => TERMS.find((t) => t.id === id)?.label || id;
 
 export default function PaymentsAdmin() {
   const [students, setStudents] = useState(null);
+  const [query, setQuery] = useState("");
   const [uid, setUid] = useState("");
+  const [session, setSession] = useState(currentSession());
+  const [term, setTerm] = useState(TERMS[0].id);
   const [data, setData] = useState(null);
   const [loadError, setLoadError] = useState("");
   const act = useAction();
@@ -33,6 +39,19 @@ export default function PaymentsAdmin() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid]);
 
+  const matches = useMemo(() => {
+    if (!students) return [];
+    const q = query.trim().toLowerCase();
+    return students.filter(
+      (s) => !q || (s.name || "").toLowerCase().includes(q) || (s.email || "").toLowerCase().includes(q)
+    );
+  }, [students, query]);
+
+  const bills = useMemo(
+    () => (data ? data.bills.filter((b) => b.session === session && b.term === term) : []),
+    [data, session, term]
+  );
+
   async function setPaid(bill, paid) {
     const out = await act.run(
       () => api("/api/admin/payments", { method: "PATCH", body: { uid, feeId: bill.id, paid } }),
@@ -48,21 +67,48 @@ export default function PaymentsAdmin() {
     <section className="form">
       <h2>Payments</h2>
       <p className="field-note">
-        Choose a student or parent, then change the status of any school fee or other fee bill.
-        Use this when a payment was made at the school office. Changing a bill to unpaid
-        locks their results again.
+        Search for a student or parent, choose the session and term, then change the status of
+        any school fee or other fee bill. Use this when a payment was made at the school office.
+        Changing a bill to unpaid locks their results again.
       </p>
 
-      <div className="field portal-termpick">
-        <label htmlFor="payment-student">Student / parent</label>
-        <select id="payment-student" value={uid} onChange={(e) => setUid(e.target.value)}>
-          <option value="">Choose a student…</option>
-          {students.map((s) => (
-            <option key={s.uid} value={s.uid}>
-              {s.name || s.email}{s.campus ? ` · ${site.campuses.find((c) => c.id === s.campus)?.state || ""}` : ""}
-            </option>
-          ))}
-        </select>
+      <div className="form-row">
+        <div className="field">
+          <label htmlFor="payment-search">Search by name or email</label>
+          <input
+            id="payment-search"
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="e.g. Ada, or ada@example.com"
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="payment-student">Student / parent</label>
+          <select id="payment-student" value={uid} onChange={(e) => setUid(e.target.value)}>
+            <option value="">{matches.length ? "Choose a student…" : "No matching students"}</option>
+            {matches.map((s) => (
+              <option key={s.uid} value={s.uid}>
+                {s.name || s.email}{s.campus ? ` · ${site.campuses.find((c) => c.id === s.campus)?.state || ""}` : ""}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className="form-row">
+        <div className="field">
+          <label htmlFor="payment-session">Session</label>
+          <select id="payment-session" value={session} onChange={(e) => setSession(e.target.value)}>
+            {sessionOptions(2026).map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="payment-term">Term</label>
+          <select id="payment-term" value={term} onChange={(e) => setTerm(e.target.value)}>
+            {TERMS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+          </select>
+        </div>
       </div>
 
       {act.error && <Notice kind="error">{act.error}</Notice>}
@@ -72,15 +118,15 @@ export default function PaymentsAdmin() {
 
       {data && (
         <>
-          <h3>{data.student.name || data.student.email}</h3>
-          {data.bills.length === 0 ? (
-            <Notice>No school or other fees apply to this student yet.</Notice>
+          <h3>{data.student.name || data.student.email} · {termLabel(term)}, {session}</h3>
+          {bills.length === 0 ? (
+            <Notice>No school or other fees for {termLabel(term)}, {session}.</Notice>
           ) : (
             <>
               <p className="field-note">
-                {data.owed > 0
-                  ? <>Outstanding: <strong>{naira(data.owed)}</strong></>
-                  : "All bills are paid."}
+                Outstanding across all terms: {data.owed > 0
+                  ? <strong>{naira(data.owed)}</strong>
+                  : "nothing. All bills are paid."}
               </p>
               <div className="table-scroll">
                 <table className="table">
@@ -89,19 +135,17 @@ export default function PaymentsAdmin() {
                       <th>Fee</th>
                       <th>Type</th>
                       <th>Class</th>
-                      <th>Session</th>
                       <th>Amount</th>
                       <th>Status</th>
                       <th><span className="sr-only">Change</span></th>
                     </tr>
                   </thead>
                   <tbody>
-                    {data.bills.map((b) => (
+                    {bills.map((b) => (
                       <tr key={b.id}>
                         <td>{b.name}</td>
                         <td>{b.kind === "school" ? "School fees" : "Other"}</td>
                         <td>{b.class}</td>
-                        <td>{b.session}</td>
                         <td>{naira(b.amount)}</td>
                         <td>
                           {b.paid ? <span className="pill pill-on">Paid</span> : <span className="pill pill-off">Unpaid</span>}

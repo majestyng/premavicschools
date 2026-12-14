@@ -8,6 +8,7 @@ import { api } from "@/lib/firebase";
 import { useAction, Loading, Notice } from "@/components/portal/PortalShell";
 
 const naira = (n) => `₦${Number(n || 0).toLocaleString()}`;
+const TERM_LABEL = { "1st": "1st term", "2nd": "2nd term", "3rd": "3rd term" };
 
 export default function StudentFees() {
   const [data, setData] = useState(null);
@@ -86,7 +87,7 @@ export default function StudentFees() {
                 <tr>
                   <th><span className="sr-only">Choose</span></th>
                   <th>Fee</th>
-                  <th>Session</th>
+                  <th>Term</th>
                   <th>Amount</th>
                   <th>Status</th>
                 </tr>
@@ -105,7 +106,7 @@ export default function StudentFees() {
                       )}
                     </td>
                     <td>{b.name}</td>
-                    <td>{b.session}</td>
+                    <td>{TERM_LABEL[b.term] || b.term}, {b.session}</td>
                     <td>{naira(b.amount)}</td>
                     <td>
                       {b.paid ? <span className="pill pill-on">Paid</span> : <span className="pill pill-off">Unpaid</span>}
