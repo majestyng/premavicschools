@@ -14,7 +14,7 @@ import RankingView from "@/components/portal/RankingView";
 import SignatureEditor from "@/components/portal/SignatureEditor";
 import ChildRequests from "@/components/portal/ChildRequests";
 import ClassroomPicker from "@/components/portal/ClassroomPicker";
-import { CLASSES, GRADUATED, TERMS, classroomId, classroomLabel, previousClass, sessionOptions, currentSession } from "@/lib/academic";
+import { CLASSES, GRADUATED, TERMS, classroomId, classroomLabel, sessionOptions, currentSession } from "@/lib/academic";
 import { site } from "@/lib/site";
 
 const TABS = [
@@ -104,20 +104,6 @@ export default function AdminDashboard() {
 function People({ users, reload }) {
   const [q, setQ] = useState("");
   const [role, setRole] = useState("student");
-  const act = useAction();
-
-  async function repeat(u) {
-    const prev = previousClass(u.class);
-    if (!prev) return;
-    const who = u.name || u.email;
-    if (!confirm(`Move ${who} down to ${prev} to repeat the previous class?`)) return;
-    const out = await act.run(
-      () => api(`/api/admin/users/${u.uid}`, { method: "PATCH", body: { action: "repeat" } }),
-      `${who} moved down to ${prev} to repeat.`
-    );
-    if (out) reload();
-  }
-
   const rows = useMemo(() => {
     if (!users) return [];
     const needle = q.trim().toLowerCase();
@@ -212,21 +198,9 @@ function People({ users, reload }) {
                     )}
                   </td>
                   <td>
-                    <span style={{ display: "inline-flex", gap: "0.4rem", flexWrap: "wrap" }}>
-                      <Link className="btn btn-outline btn-sm" href={`/portal/admin/user/${u.uid}`}>
-                        Open
-                      </Link>
-                      {role === "student" && u.class && u.class !== GRADUATED && previousClass(u.class) && (
-                        <button
-                          type="button"
-                          className="btn btn-caution btn-sm"
-                          disabled={act.busy}
-                          onClick={() => repeat(u)}
-                        >
-                          Repeat
-                        </button>
-                      )}
-                    </span>
+                    <Link className="btn btn-outline btn-sm" href={`/portal/admin/user/${u.uid}`}>
+                      Open
+                    </Link>
                   </td>
                 </tr>
               ))}
