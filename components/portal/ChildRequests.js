@@ -1,15 +1,18 @@
 "use client";
 
 // Staff and admin: children that parents have asked to add. Approve to file
-// the child on the parent's account, or delete the request.
+// the child on the parent's account, or delete the request. Staff only ever
+// see requests for their assigned classrooms; admins see them all.
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/firebase";
 import { useAction, Loading, Notice } from "@/components/portal/PortalShell";
+import { classroomLabel } from "@/lib/academic";
 import { site } from "@/lib/site";
 
 export default function ChildRequests() {
   const [requests, setRequests] = useState(null);
+  const [classrooms, setClassrooms] = useState(undefined); // null = admin (all)
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const act = useAction();
@@ -18,6 +21,7 @@ export default function ChildRequests() {
     try {
       const d = await api("/api/requests", { method: "GET" });
       setRequests(d.requests);
+      setClassrooms(d.classrooms ?? null);
     } catch (e) {
       setError(e.message);
     }
@@ -45,13 +49,21 @@ export default function ChildRequests() {
       <p className="field-note">
         Parents add their children from their own dashboard. Approve a child to place them in
         the class they asked for, or delete the request.
+        {Array.isArray(classrooms) &&
+          (classrooms.length
+            ? ` You only see requests for your assigned classrooms: ${classrooms
+                .map((room) => classroomLabel(room, site.campuses))
+                .join(" · ")}. Requests for other classes are handled by an administrator.`
+            : " You are not assigned any classrooms yet, so there is nothing here for you to decide. An administrator can decide every request.")}
       </p>
 
       {act.error && <Notice kind="error">{act.error}</Notice>}
       {note && <p className="form-status" data-state="success" role="status">{note}</p>}
 
       {requests.length === 0 ? (
-        <Notice>No requests waiting.</Notice>
+        <Notice>
+          {Array.isArray(classrooms) ? "No requests waiting for your classrooms." : "No requests waiting."}
+        </Notice>
       ) : (
         <div className="table-scroll">
           <table className="table">
