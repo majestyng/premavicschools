@@ -1,8 +1,9 @@
 "use client";
 
-// Staff: see this term's subjects for my classroom, enter each pupil's result,
-// and see the classroom ranking. Only pupils in my classroom today, only the
-// current session. The administrator sets the subjects.
+// Staff: see this term's subjects for one of my assigned classrooms, enter
+// each pupil's result, and see that classroom's ranking. Only pupils in my
+// assigned classrooms today, only the current session. The administrator
+// sets the subjects and the classroom assignments.
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/firebase";
@@ -18,15 +19,21 @@ export default function StaffDashboard() {
   const { me, loading, error, refresh } = usePortal("staff");
   const [term, setTerm] = useState(TERMS[0].id);
   const [tab, setTab] = useState("subjects");
+  const [classroomChoice, setClassroomChoice] = useState("");
+
+  const classrooms = me?.classrooms?.length ? me.classrooms : me?.classroom ? [me.classroom] : [];
+  const classroom = classrooms.includes(classroomChoice)
+    ? classroomChoice
+    : classrooms[0] || "";
 
   if (loading) return <section className="section"><div className="wrap"><Loading /></div></section>;
   if (error) return <PortalMessage kind="error">{error}</PortalMessage>;
 
-  if (!me?.classroom) {
+  if (!classrooms.length) {
     return (
       <PortalShell me={me} title="Staff dashboard">
         <Notice kind="warn">
-          You have not been assigned a classroom yet. An administrator needs to do this
+          You have not been assigned any classrooms yet. An administrator needs to do this
           before you can see subjects, upload results or view rankings.
         </Notice>
         <div className="portal-stack">
@@ -53,7 +60,7 @@ export default function StaffDashboard() {
     <PortalShell
       me={me}
       title="Staff dashboard"
-      subtitle={`${classroomLabel(me.classroom, site.campuses)} · ${me.session} session`}
+      subtitle={`${classroomLabel(classroom, site.campuses)}${classrooms.length > 1 ? ` (+${classrooms.length - 1} more)` : ""} · ${me.session} session`}
       nav={tabs.map((t) => (
         <button
           key={t.id}
@@ -73,20 +80,39 @@ export default function StaffDashboard() {
       ) : (
         <>
           {tab !== "requests" && (
-            <div className="field portal-termpick">
-              <label htmlFor="term">Term</label>
-              <select id="term" value={term} onChange={(e) => setTerm(e.target.value)}>
-                {TERMS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-              </select>
-              <span className="field-note">
-                Subjects and results are kept separately for each term and session.
-              </span>
+            <div className="portal-filters" style={{ marginBottom: "1.5rem" }}>
+              <div className="field">
+                <label htmlFor="staff-classroom">Classroom</label>
+                <select
+                  id="staff-classroom"
+                  value={classroom}
+                  onChange={(e) => setClassroomChoice(e.target.value)}
+                >
+                  {classrooms.map((room) => (
+                    <option key={room} value={room}>
+                      {classroomLabel(room, site.campuses)}
+                    </option>
+                  ))}
+                </select>
+                {classrooms.length > 1 && (
+                  <span className="field-note">You teach {classrooms.length} classrooms.</span>
+                )}
+              </div>
+              <div className="field">
+                <label htmlFor="term">Term</label>
+                <select id="term" value={term} onChange={(e) => setTerm(e.target.value)}>
+                  {TERMS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+                </select>
+                <span className="field-note">
+                  Subjects and results are kept separately for each term and session.
+                </span>
+              </div>
             </div>
           )}
 
-          {tab === "subjects" && <Subjects term={term} />}
-          {tab === "results" && <Results term={term} />}
-          {tab === "ranking" && <RankingView classroom={me.classroom} session={me.session} term={term} />}
+          {tab === "subjects" && <Subjects term={term} classroom={classroom} />}
+          {tab === "results" && <Results term={term} classroom={classroom} />}
+          {tab === "ranking" && <RankingView classroom={classroom} session={me.session} term={term} />}
           {tab === "requests" && <ChildRequests />}
         </>
       )}
@@ -96,26 +122,27 @@ export default function StaffDashboard() {
 
 // --- Subjects (read only) ---------------------------------------------------
 
-function Subjects({ term }) {
+function Subjects({ term, classroom }) {
   const [data, setData] = useState(null);
   const act = useAction();
 
   useEffect(() => {
+    if (!classroom) return;
     setData(null);
-    api(`/api/staff/subjects?term=${term}`, { method: "GET" })
+    api(`/api/staff/subjects?term=${term}&classroom=${encodeURIComponent(classroom)}`, { method: "GET" })
       .then((d) => setData(d))
       .catch((e) => act.setError(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [term]);
+  }, [term, classroom]);
 
   if (act.error) return <Notice kind="error">{act.error}</Notice>;
   if (!data) return <Loading what="Loading subjects" />;
 
   return (
     <section className="form">
-      <h2>Subjects for {term} term</h2>
+      <h2>Subjects for {term} term{data.classroom ? ` · ${classroomLabel(data.classroom, site.campuses)}` : ""}</h2>
       <p className="field-note">
-        These are the subjects your class takes this term. Only the school administrator
+        These are the subjects this class takes this term. Only the school administrator
         can add, change or remove them.
       </p>
       {data.subjects.length ? (
@@ -131,7 +158,7 @@ function Subjects({ term }) {
 
 // --- Results ----------------------------------------------------------------
 
-function Results({ term }) {
+function Results({ term, classroom }) {
   const [students, setStudents] = useState(null);
   const [chosen, setChosen] = useState("");
   const [sheet, setSheet] = useState(null);
@@ -140,11 +167,15 @@ function Results({ term }) {
   const act = useAction();
 
   useEffect(() => {
-    api("/api/staff/students", { method: "GET" })
+    if (!classroom) return;
+    setStudents(null);
+    setChosen("");
+    setSheet(null);
+    api(`/api/staff/students?classroom=${encodeURIComponent(classroom)}`, { method: "GET" })
       .then((d) => setStudents(d.students))
       .catch((e) => act.setError(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [classroom]);
 
   // Load one pupil's sheet whenever the pupil or term changes.
   useEffect(() => {
@@ -175,7 +206,7 @@ function Results({ term }) {
   if (!students) return <Loading what="Loading your pupils" />;
 
   if (!students.length) {
-    return <Notice kind="warn">There are no pupils in your classroom yet.</Notice>;
+    return <Notice kind="warn">There are no pupils in this classroom yet.</Notice>;
   }
 
   async function save(e) {
@@ -200,7 +231,7 @@ function Results({ term }) {
           ))}
         </select>
         <span className="field-note">
-          {students.length} {students.length === 1 ? "pupil" : "pupils"} in your classroom.
+          {students.length} {students.length === 1 ? "pupil" : "pupils"} in this classroom.
           Upload one at a time.
         </span>
       </div>
@@ -223,7 +254,7 @@ function Results({ term }) {
 
           {sheet.subjects.length === 0 ? (
             <Notice kind="warn">
-              The administrator has not set this term&rsquo;s subjects for your classroom yet.
+              The administrator has not set this term&rsquo;s subjects for this classroom yet.
             </Notice>
           ) : (
             <>

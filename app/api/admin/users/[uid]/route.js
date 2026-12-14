@@ -17,12 +17,13 @@ import { adminAuth, read, update, remove } from "@/lib/server/firebase-admin";
 import {
   isCampus,
   isClass,
-  isClassroom,
   audit,
   placement,
   bioFields,
   bioIsComplete,
   cleanBio,
+  cleanClassrooms,
+  classroomsOf,
   headSignature,
 } from "@/lib/server/portal";
 import { billsForStudent } from "@/lib/server/fees";
@@ -96,6 +97,7 @@ export const GET = route(async (request, { params }) => {
 
   if (user.role === "staff") {
     out.staff = (await read(`staff/${uid}`)) || {};
+    out.classrooms = classroomsOf(out.staff);
   }
 
   return ok({ user: out });
@@ -171,14 +173,16 @@ export const PATCH = route(async (request, { params }) => {
     if (Object.keys(patch).length) await update(`students/${uid}`, patch);
   }
 
-  if (user.role === "staff" && data.classroom !== undefined) {
-    if (data.classroom && !isClassroom(data.classroom)) {
-      throw new ApiError("That classroom is not valid.", 400);
-    }
-    // Access follows this field on every request, so the old class is locked
-    // out the moment this is saved.
-    await update(`staff/${uid}`, { classroom: data.classroom || null });
-    changes.classroom = data.classroom || null;
+  if (user.role === "staff" && (data.classrooms !== undefined || data.classroom !== undefined)) {
+    // Several classes per staff member, and several staff per class: the
+    // list is simply replaced. Access follows it on every request, so a
+    // removed class is locked out the moment this is saved.
+    const classrooms = cleanClassrooms(
+      data.classrooms !== undefined ? data.classrooms : data.classroom
+    );
+    await update(`staff/${uid}`, { classrooms, classroom: classrooms[0] || null });
+    changes.classrooms = classrooms;
+    changes.classroom = classrooms[0] || null;
   }
 
   if (user.role === "staff" && typeof data.name === "string" && data.name.trim()) {

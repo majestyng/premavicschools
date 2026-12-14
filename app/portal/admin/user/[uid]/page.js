@@ -10,7 +10,8 @@ import { api } from "@/lib/firebase";
 import { usePortal, PortalShell, PortalMessage, Loading, Notice, useAction } from "@/components/portal/PortalShell";
 import ResultSheet from "@/components/portal/ResultSheet";
 import PassportEditor from "@/components/portal/PassportEditor";
-import { CLASSES, GRADUATED, MAX_SCORES, caOf, classroomId, classroomLabel, assignableSessions, previousClass } from "@/lib/academic";
+import { CLASSES, GRADUATED, MAX_SCORES, caOf, classroomLabel, assignableSessions, previousClass } from "@/lib/academic";
+import ClassroomPicker from "@/components/portal/ClassroomPicker";
 import { site } from "@/lib/site";
 
 export default function AdminUser({ params }) {
@@ -62,7 +63,6 @@ export default function AdminUser({ params }) {
   const repeatTo = currentClass && currentClass !== GRADUATED
     ? previousClass(currentClass === "Year 5" ? "Year 6" : currentClass)
     : null;
-  const teachable = CLASSES.filter((c) => c !== GRADUATED);
   const sessions = assignableSessions();
   const title = user
     ? (isStudent ? user.student?.bio?.fullName : user.name) || user.email
@@ -130,39 +130,12 @@ export default function AdminUser({ params }) {
           </section>
 
           {isStaff && (
-            <section className="panel">
-              <h2>Classroom</h2>
-              <p className="field-note">
-                Changing this takes effect at once: the staff member loses access to their
-                former pupils and can only enter results for the new class.
-              </p>
-              <form
-                className="inline-form"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const v = new FormData(e.currentTarget).get("classroom");
-                  patch({ classroom: v || null }, "Classroom updated.");
-                }}
-              >
-                <div className="field">
-                  <label htmlFor="classroom">Currently taking</label>
-                  <select id="classroom" name="classroom" defaultValue={user.staff?.classroom || ""} key={user.staff?.classroom || "none"}>
-                    <option value="">Not assigned</option>
-                    {site.campuses.map((c) =>
-                      teachable.map((cls) => (
-                        <option key={`${cls}-${c.id}`} value={classroomId(cls, c.id)}>
-                          {cls} — {c.state}
-                        </option>
-                      ))
-                    )}
-                  </select>
-                </div>
-                <button type="submit" className="btn btn-primary btn-sm" disabled={act.busy}>Save</button>
-              </form>
-              <p className="field-note">
-                Now: {user.staff?.classroom ? classroomLabel(user.staff.classroom, site.campuses) : "not assigned"}
-              </p>
-            </section>
+            <StaffClassroomsForm
+              key={(user.classrooms?.length ? user.classrooms : user.staff?.classroom ? [user.staff.classroom] : []).join("|")}
+              user={user}
+              busy={act.busy}
+              onSave={(classrooms) => patch({ classrooms }, "Classrooms updated.")}
+            />
           )}
 
           {isStudent && user.hasOwnStudent === false && (
@@ -595,6 +568,48 @@ function ResultBlock({ uid, result, name, signature, passport, onSaved }) {
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(false)}>Cancel</button>
       </div>
     </form>
+  );
+}
+
+function StaffClassroomsForm({ user, onSave, busy }) {
+  const assigned = Array.isArray(user.classrooms)
+    ? user.classrooms
+    : Array.isArray(user.staff?.classrooms)
+      ? user.staff.classrooms
+      : user.staff?.classroom
+        ? [user.staff.classroom]
+        : [];
+  const [selected, setSelected] = useState(assigned);
+
+  return (
+    <section className="panel">
+      <h2>Classrooms</h2>
+      <p className="field-note">
+        Tick every class this staff member teaches. A staff member can teach several
+        classes, and several staff members can teach the same class. Saving takes effect
+        at once: unticked classes are locked out straight away.
+      </p>
+      <form
+        className="form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSave(selected);
+        }}
+      >
+        <ClassroomPicker selected={selected} onChange={setSelected} label="Currently teaching" />
+        <div className="panel-actions">
+          <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
+            Save classrooms
+          </button>
+        </div>
+      </form>
+      <p className="field-note">
+        Now:{" "}
+        {assigned.length
+          ? assigned.map((room) => classroomLabel(room, site.campuses)).join(" · ")
+          : "not assigned"}
+      </p>
+    </section>
   );
 }
 

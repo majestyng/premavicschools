@@ -13,11 +13,13 @@ import SubjectEditor from "@/components/portal/SubjectEditor";
 import RankingView from "@/components/portal/RankingView";
 import SignatureEditor from "@/components/portal/SignatureEditor";
 import ChildRequests from "@/components/portal/ChildRequests";
-import { CLASSES, GRADUATED, TERMS, classroomId, classroomLabel, previousClass } from "@/lib/academic";
+import ClassroomPicker from "@/components/portal/ClassroomPicker";
+import { CLASSES, GRADUATED, TERMS, classroomId, classroomLabel, previousClass, sessionOptions, currentSession } from "@/lib/academic";
 import { site } from "@/lib/site";
 
 const TABS = [
   { id: "people", label: "People" },
+  { id: "classes", label: "Classes" },
   { id: "create", label: "Create account" },
   { id: "requests", label: "Child requests" },
   { id: "fees", label: "Fees" },
@@ -80,6 +82,7 @@ export default function AdminDashboard() {
       <Notice kind="error">{loadError}</Notice>
       {deleted && <Notice kind="success">{deleted} has been deleted.</Notice>}
       {tab === "people" && <People users={users} reload={loadUsers} />}
+      {tab === "classes" && <ClassesTab />}
       {tab === "create" && <CreateAccount onCreated={loadUsers} />}
       {tab === "requests" && <ChildRequests />}
       {tab === "fees" && <FeesAdmin />}
@@ -168,7 +171,7 @@ function People({ users, reload }) {
                 <th>Name</th>
                 <th>Email</th>
                 {role === "student" && <><th>Class</th><th>Campus</th></>}
-                {role === "staff" && <th>Classroom</th>}
+                {role === "staff" && <th>Classrooms</th>}
                 <th>Status</th>
                 <th><span className="sr-only">Actions</span></th>
               </tr>
@@ -186,9 +189,15 @@ function People({ users, reload }) {
                   )}
                   {role === "staff" && (
                     <td>
-                      {u.classroom
-                        ? classroomLabel(u.classroom, site.campuses)
-                        : <span className="muted">Not assigned</span>}
+                      {(u.classrooms?.length ? u.classrooms : u.classroom ? [u.classroom] : []).length ? (
+                        (u.classrooms?.length ? u.classrooms : [u.classroom]).map((room) => (
+                          <span key={room} style={{ display: "block" }}>
+                            {classroomLabel(room, site.campuses)}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="muted">Not assigned</span>
+                      )}
                     </td>
                   )}
                   <td>
@@ -232,11 +241,141 @@ function People({ users, reload }) {
   );
 }
 
+// --- Classes ----------------------------------------------------------------
+
+function ClassesTab() {
+  const teachable = CLASSES.filter((c) => c !== GRADUATED);
+  const [campus, setCampus] = useState(site.campuses[0].id);
+  const [cls, setCls] = useState(teachable[0]);
+  const [session, setSession] = useState(currentSession());
+  const [data, setData] = useState(null);
+  const act = useAction();
+
+  const classroom = classroomId(cls, campus);
+  const sessions = sessionOptions(2026);
+
+  useEffect(() => {
+    setData(null);
+    act.setError("");
+    api(`/api/admin/classes?classroom=${encodeURIComponent(classroom)}&session=${encodeURIComponent(session)}`, {
+      method: "GET",
+    })
+      .then((d) => setData(d))
+      .catch((e) => act.setError(e.message));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [classroom, session]);
+
+  return (
+    <>
+      <Notice kind="error">{act.error}</Notice>
+
+      <div className="portal-filters" style={{ marginBottom: "1.5rem" }}>
+        <div className="field">
+          <label htmlFor="class-campus">Campus</label>
+          <select id="class-campus" value={campus} onChange={(e) => setCampus(e.target.value)}>
+            {site.campuses.map((c) => (
+              <option key={c.id} value={c.id}>{c.name} · {c.state}</option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="class-name">Class</label>
+          <select id="class-name" value={cls} onChange={(e) => setCls(e.target.value)}>
+            {teachable.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="class-session">Session</label>
+          <select id="class-session" value={session} onChange={(e) => setSession(e.target.value)}>
+            {sessions.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+        </div>
+      </div>
+
+      {!data ? (
+        <Loading what="Loading class" />
+      ) : (
+        <>
+          <p className="field-note">
+            Pupils in <strong>{classroomLabel(classroom, site.campuses)}</strong> for the{" "}
+            <strong>{data.session}</strong> session. Selecting a pupil opens their page, where
+            you can correct results, edit bio data, change class or campus, and more.
+          </p>
+          <p className="field-note">
+            Teachers of this class:{" "}
+            {data.staff.length ? (
+              data.staff.map((s, i) => (
+                <span key={s.uid}>
+                  {i > 0 && " · "}
+                  <Link href={`/portal/admin/user/${s.uid}`}>{s.name || s.email}</Link>
+                </span>
+              ))
+            ) : (
+              <span className="muted">no staff assigned yet</span>
+            )}
+          </p>
+
+          <p className="portal-count">
+            {data.students.length} {data.students.length === 1 ? "pupil" : "pupils"}
+          </p>
+
+          {data.students.length === 0 ? (
+            <Notice>No pupils are in this class for this session yet.</Notice>
+          ) : (
+            <div className="table-scroll">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Status</th>
+                    <th><span className="sr-only">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.students.map((s) => (
+                    <tr key={s.uid}>
+                      <td>
+                        <Link href={`/portal/admin/user/${s.uid}`}>{s.name || <span className="muted">Not set</span>}</Link>
+                      </td>
+                      <td className="cell-email">
+                        {s.email}
+                        {s.isWard && <span className="muted"> · parent account</span>}
+                      </td>
+                      <td>
+                        {s.disabled ? (
+                          <span className="pill pill-off">Disabled</span>
+                        ) : s.isWard ? (
+                          <span className="pill pill-wait">Child on account</span>
+                        ) : !s.bioComplete ? (
+                          <span className="pill pill-wait">Bio data pending</span>
+                        ) : (
+                          <span className="pill pill-on">Active</span>
+                        )}
+                      </td>
+                      <td>
+                        <Link className="btn btn-outline btn-sm" href={`/portal/admin/user/${s.uid}`}>
+                          Open
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
 // --- Create account ---------------------------------------------------------
 
 function CreateAccount({ onCreated }) {
   const [role, setRole] = useState("student");
   const [created, setCreated] = useState(null);
+  const [classrooms, setClassrooms] = useState([]);
   const { busy, error, run } = useAction();
 
   async function onSubmit(e) {
@@ -252,18 +391,17 @@ function CreateAccount({ onCreated }) {
             role,
             email: f.email,
             name: f.name,
-            classroom: f.classroom || null,
+            classrooms,
           };
 
     const out = await run(() => api("/api/admin/users", { body }));
     if (out) {
       setCreated(out);
       form.reset();
+      setClassrooms([]);
       onCreated?.();
     }
   }
-
-  const teachable = CLASSES.filter((c) => c !== GRADUATED);
 
   return (
     <div className="split">
@@ -293,19 +431,12 @@ function CreateAccount({ onCreated }) {
               <label htmlFor="new-name">Full name</label>
               <input id="new-name" name="name" type="text" required />
             </div>
-            <div className="field">
-              <label htmlFor="new-classroom">Classroom <span className="hint">(can be set later)</span></label>
-              <select id="new-classroom" name="classroom" defaultValue="">
-                <option value="">Not assigned yet</option>
-                {site.campuses.map((c) =>
-                  teachable.map((cls) => (
-                    <option key={`${cls}-${c.id}`} value={classroomId(cls, c.id)}>
-                      {cls} — {c.state}
-                    </option>
-                  ))
-                )}
-              </select>
-            </div>
+            <ClassroomPicker
+              selected={classrooms}
+              onChange={setClassrooms}
+              label="Classrooms"
+              hint="tick one or more — can be set later"
+            />
           </>
         ) : (
           <p className="field-note">

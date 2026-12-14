@@ -16,7 +16,7 @@ import {
   isEmail,
 } from "@/lib/server/api";
 import { adminAuth, read, write } from "@/lib/server/firebase-admin";
-import { isClassroom, audit, placement } from "@/lib/server/portal";
+import { audit, cleanClassrooms, classroomsOf, placement } from "@/lib/server/portal";
 import { currentSession, CLASSES } from "@/lib/academic";
 
 export const POST = route(async (request) => {
@@ -34,12 +34,14 @@ export const POST = route(async (request) => {
 
   // A "student" account is a parent account: the parent adds their children
   // from the dashboard, and each child is placed once staff or an admin
-  // approves it. Only staff accounts need extra details at creation.
+  // approves it. Only staff accounts need extra details at creation. A staff
+  // member may teach several classrooms, and several staff may share one.
+  let staffClassrooms = [];
   if (role === "staff") {
     requireFields(data, ["name"]);
-    if (data.classroom && !isClassroom(data.classroom)) {
-      throw new ApiError("That classroom is not valid.", 400);
-    }
+    staffClassrooms = cleanClassrooms(
+      data.classrooms !== undefined ? data.classrooms : data.classroom
+    );
   }
 
   const auth = adminAuth();
@@ -71,7 +73,8 @@ export const POST = route(async (request) => {
       await write(`staff/${user.uid}`, {
         email,
         name: String(data.name).trim(),
-        classroom: data.classroom || null,
+        classrooms: staffClassrooms,
+        classroom: staffClassrooms[0] || null,
         createdAt: Date.now(),
       });
     }
@@ -91,7 +94,11 @@ export const POST = route(async (request) => {
     throw err;
   }
 
-  await audit(admin.email, "create-user", { email, role });
+  await audit(admin.email, "create-user", {
+    email,
+    role,
+    ...(role === "staff" ? { classrooms: staffClassrooms } : {}),
+  });
 
   return ok({
     uid: user.uid,
@@ -122,7 +129,10 @@ export const GET = route(async (request) => {
       // fill in; its children carry the bio data.
       row.bioComplete = s ? !!s.bioComplete : true;
     }
-    if (u.role === "staff") row.classroom = staff[uid]?.classroom || null;
+    if (u.role === "staff") {
+      row.classrooms = classroomsOf(staff[uid]);
+      row.classroom = row.classrooms[0] || null;
+    }
     return row;
   });
 

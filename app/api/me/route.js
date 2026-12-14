@@ -4,7 +4,7 @@
 
 import { route, caller, ok } from "@/lib/server/api";
 import { read } from "@/lib/server/firebase-admin";
-import { bioFields, bioIsComplete, placement, pinPrice } from "@/lib/server/portal";
+import { bioFields, bioIsComplete, classroomsOf, placement, pinPrice } from "@/lib/server/portal";
 import { childrenOf } from "@/lib/server/wards";
 import { currentSession, sessionKey } from "@/lib/academic";
 
@@ -42,7 +42,8 @@ export const GET = route(async (request) => {
 
   if (c.role === "staff") {
     const staff = (await read(`staff/${c.uid}`)) || {};
-    return ok({ ...base, classroom: staff.classroom || null });
+    const classrooms = classroomsOf(staff);
+    return ok({ ...base, classrooms, classroom: classrooms[0] || null });
   }
 
   return ok(base);
