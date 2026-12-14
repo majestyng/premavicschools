@@ -76,6 +76,16 @@ function Pin({ me }) {
     if (out?.url) window.location.href = out.url;
   }
 
+  async function collect() {
+    const out = await act.run(() =>
+      api("/api/student/pin", { body: { reference: info.pendingReference } })
+    );
+    if (out) {
+      setPin(out.pin);
+      load();
+    }
+  }
+
   async function regenerate() {
     if (!confirm("Generate a new PIN? Your old PIN for this session will stop working.")) return;
     const out = await act.run(() => api("/api/student/pin", { body: { action: "regenerate" } }));
@@ -104,6 +114,13 @@ function Pin({ me }) {
               Lost it? Generate a new PIN
             </button>
           </div>
+        </>
+      ) : info.pendingReference ? (
+        <>
+          <p className="field-note">Your payment has been received. Get your PIN to finish.</p>
+          <button type="button" className="btn btn-primary" onClick={collect} disabled={act.busy}>
+            {act.busy ? "Getting your PIN…" : "Get my PIN"}
+          </button>
         </>
       ) : info.paymentsEnabled ? (
         <button type="button" className="btn btn-primary" onClick={pay} disabled={act.busy}>
