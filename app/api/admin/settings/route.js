@@ -1,14 +1,20 @@
 // /api/admin/settings
-//   GET    — PIN price and the bio-data fields students fill in.
-//   PATCH  — { pinPrice } and/or { bioFields: [{ id?, label, type, required }] }
+//   GET    — PIN price, bio-data fields, and the Head Teacher's signature.
+//   PATCH  — { pinPrice }, { bioFields: [{ id?, label, type, required }] },
+//            and/or { headSignature } (a PNG or JPEG data URL, or null to remove it)
 
 import { route, body, ok, callerWithRole, ApiError } from "@/lib/server/api";
 import { write } from "@/lib/server/firebase-admin";
-import { pinPrice, bioFields, BIO_TYPES, audit } from "@/lib/server/portal";
+import { pinPrice, bioFields, BIO_TYPES, audit, headSignature } from "@/lib/server/portal";
 
 export const GET = route(async (request) => {
   await callerWithRole(request, "admin");
-  return ok({ pinPrice: await pinPrice(), bioFields: await bioFields(), bioTypes: BIO_TYPES });
+  return ok({
+    pinPrice: await pinPrice(),
+    bioFields: await bioFields(),
+    bioTypes: BIO_TYPES,
+    headSignature: await headSignature(),
+  });
 });
 
 const slug = (s) =>
@@ -18,6 +24,10 @@ const slug = (s) =>
     .trim()
     .replace(/ (\w)/g, (_, c) => c.toUpperCase())
     .slice(0, 40);
+
+// A signature is stored in the database, so keep it small (about 150 KB).
+const SIGNATURE = /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/;
+const MAX_SIGNATURE = 200_000;
 
 export const PATCH = route(async (request) => {
   const admin = await callerWithRole(request, "admin");
@@ -31,6 +41,20 @@ export const PATCH = route(async (request) => {
     }
     await write("settings/public/pinPrice", price);
     changes.pinPrice = price;
+  }
+
+  if (data.headSignature !== undefined) {
+    if (data.headSignature === null) {
+      await write("settings/headTeacher/signature", null);
+      changes.headSignature = "removed";
+    } else {
+      const value = String(data.headSignature);
+      if (!SIGNATURE.test(value) || value.length > MAX_SIGNATURE) {
+        throw new ApiError("The signature must be a PNG or JPEG image under about 150 KB.", 400);
+      }
+      await write("settings/headTeacher", { signature: value, updatedBy: admin.email, updatedAt: Date.now() });
+      changes.headSignature = "saved";
+    }
   }
 
   if (data.bioFields !== undefined) {
@@ -55,5 +79,10 @@ export const PATCH = route(async (request) => {
   }
 
   await audit(admin.email, "update-settings", changes);
-  return ok({ changes, pinPrice: await pinPrice(), bioFields: await bioFields() });
+  return ok({
+    changes,
+    pinPrice: await pinPrice(),
+    bioFields: await bioFields(),
+    headSignature: await headSignature(),
+  });
 });

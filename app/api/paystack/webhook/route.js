@@ -9,6 +9,7 @@
 import { write, read } from "@/lib/server/firebase-admin";
 import { signatureValid, paymentKey } from "@/lib/server/paystack";
 import { recordPaidPin } from "@/lib/server/pins";
+import { recordFeePayment } from "@/lib/server/fees";
 
 export async function POST(request) {
   const raw = await request.text();
@@ -38,5 +39,6 @@ export async function POST(request) {
   }
 
   await recordPaidPin(tx);
+  await recordFeePayment(tx);
   return new Response("OK", { status: 200 });
 }

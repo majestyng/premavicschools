@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Ribbon from "@/components/Ribbon";
+import CeoProfile from "@/components/CeoProfile";
 import { site, yearsOpen } from "@/lib/site";
 import StructuredData from "@/components/StructuredData";
 import { pageMeta } from "@/lib/seo";
@@ -134,6 +135,12 @@ export default function About() {
             <li className="fact"><strong>Zero bully zone</strong><span>No shouting, so self-esteem stays intact</span></li>
             <li className="fact"><strong>Equal for all</strong><span>Every child treated the same, whatever their background</span></li>
           </ul>
+        </div>
+      </section>
+
+      <section className="section section-wash" aria-labelledby="ceo-title">
+        <div className="wrap">
+          <CeoProfile />
         </div>
       </section>
 

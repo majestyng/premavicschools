@@ -23,7 +23,9 @@ import {
   bioFields,
   bioIsComplete,
   cleanBio,
+  headSignature,
 } from "@/lib/server/portal";
+import { billsForStudent } from "@/lib/server/fees";
 import {
   currentSession,
   assignableSessions,
@@ -62,6 +64,8 @@ export const GET = route(async (request, { params }) => {
       a.session === b.session ? a.term.localeCompare(b.term) : b.session.localeCompare(a.session)
     );
     out.results = results;
+    out.headSignature = await headSignature();
+    out.fees = await billsForStudent(uid);
 
     const pins = (await read("pins")) || {};
     out.pins = Object.entries(pins)

@@ -1,5 +1,5 @@
 // PUT /api/admin/results — correct a result in any session.
-//   { uid, session, term, subjects:[{ id, name }], scores:{ id:{ca1,ca2,exam} }, comment }
+//   { uid, session, term, subjects:[{ id, name }], scores:{ id:{ca,exam} }, comment, headRemark }
 //
 // Staff can only write the current session. Once 1 September passes, last
 // session's results are locked to them, so corrections come through here.
@@ -37,6 +37,7 @@ export const PUT = route(async (request) => {
     subjects,
     scores: data.scores,
     comment: data.comment,
+    headRemark: data.headRemark,
     meta: null, // keep the class and classroom it was first recorded with
     by: admin.email,
   });

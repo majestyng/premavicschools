@@ -905,6 +905,36 @@ p { margin: 0; text-wrap: pretty; }
 .event-day-panel h3 { font-family: var(--display); font-size: var(--t-xl); color: var(--crest-blue); margin: 0 0 0.5rem; }
 .event-day-panel p { color: var(--muted); }
 
+/* Result sheet: Head Teacher's remark and signature */
+.result-signoff { margin-top: 1.5rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 1.5rem; }
+.result-signoff .result-comment { flex: 1 1 18rem; margin: 0; }
+.result-signature { display: grid; justify-items: center; gap: 0.35rem; font-size: 0.875rem; color: var(--muted); }
+.result-signature img { width: 12rem; height: 4rem; object-fit: contain; }
+.result-signature-line { display: block; width: 12rem; height: 4rem; border-bottom: 1px solid var(--muted); }
+
+/* Signature editor (admin settings) */
+.signature-editor { display: grid; gap: 0.5rem; }
+.signature-current { display: grid; gap: 0.75rem; justify-items: start; }
+.signature-current img { max-width: 100%; max-height: 10rem; border: 1px solid var(--line); border-radius: var(--r-primary); background: var(--white); padding: 0.5rem; }
+.signature-canvas { width: 100%; height: auto; aspect-ratio: 3 / 1; background: var(--white); border: 2px dashed var(--line); border-radius: var(--r-primary); touch-action: none; cursor: crosshair; }
+
+/* Rankings */
+.ranking { display: grid; gap: 1.25rem; }
+
+/* Meet the CEO (about page) */
+.ceo { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: clamp(2rem, 5vw, 4rem); align-items: start; }
+.ceo-photo { position: relative; aspect-ratio: 4 / 5; border-radius: var(--r-kinder); overflow: hidden; background: var(--blue-wash); box-shadow: 0 1.25rem 2.5rem -1.5rem rgba(30, 30, 90, 0.45); }
+.ceo-kicker { font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--orange-deep); font-size: 0.9rem; }
+.ceo-body h2 { font-size: var(--t-2xl); color: var(--crest-blue); margin: 0.5rem 0 1.5rem; }
+.ceo-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.ceo-panel { margin-top: 1.5rem; background: var(--white); border: 1px solid var(--line); border-radius: var(--r-primary); padding: clamp(1.25rem, 3vw, 2rem); }
+.ceo-panel h3 { color: var(--crest-blue); margin-bottom: 1rem; }
+.ceo-panel p { margin-bottom: 0.9rem; line-height: 1.6; }
+@media (max-width: 860px) {
+  .ceo { grid-template-columns: 1fr; }
+  .ceo-photo { max-width: 22rem; }
+}
+
 .lightbox {
   position: fixed; inset: 0; z-index: 100; background: rgba(14, 14, 44, 0.94);
   display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.5rem;

@@ -2,10 +2,10 @@
 
 // A result sheet, on screen and as a PDF. Used by the student's result checker
 // and by the admin's student view. Total, grade and remark are worked out here
-// from the three scores, so they can never disagree with them.
+// from the two scores, so they can never disagree with them.
 
 import { useState } from "react";
-import { scoreTotal, gradeFor, MAX_SCORES } from "@/lib/academic";
+import { scoreTotal, gradeFor, caOf, isScored, MAX_SCORES } from "@/lib/academic";
 import { site } from "@/lib/site";
 
 export default function ResultSheet({
@@ -14,6 +14,7 @@ export default function ResultSheet({
   name,
   email,
   result,
+  signature,
   printable = false,
 }) {
   const [pdfBusy, setPdfBusy] = useState(false);
@@ -22,7 +23,7 @@ export default function ResultSheet({
   const subjects = Object.values(result?.subjects || {}).sort(
     (a, b) => (a.order ?? 0) - (b.order ?? 0)
   );
-  const scored = subjects.filter((s) => s.ca1 != null || s.ca2 != null || s.exam != null);
+  const scored = subjects.filter(isScored);
   const grand = scored.reduce((sum, s) => sum + scoreTotal(s), 0);
   const average = scored.length ? grand / scored.length : 0;
   const campus = site.campuses.find((c) => c.id === result?.campus);
@@ -34,7 +35,7 @@ export default function ResultSheet({
     setPdfError("");
     try {
       const { downloadResultPdf } = await import("@/lib/resultPdf");
-      await downloadResultPdf({ session, term, name, email, result });
+      await downloadResultPdf({ session, term, name, email, result, signature });
     } catch {
       setPdfError("The PDF could not be created. Please try the Print button instead.");
     } finally {
@@ -85,8 +86,7 @@ export default function ResultSheet({
           <thead>
             <tr>
               <th>Subject</th>
-              <th>1st CA <span className="muted">/{MAX_SCORES.ca1}</span></th>
-              <th>2nd CA <span className="muted">/{MAX_SCORES.ca2}</span></th>
+              <th>CA <span className="muted">/{MAX_SCORES.ca}</span></th>
               <th>Exam <span className="muted">/{MAX_SCORES.exam}</span></th>
               <th>Total <span className="muted">/100</span></th>
               <th>Grade</th>
@@ -95,14 +95,13 @@ export default function ResultSheet({
           </thead>
           <tbody>
             {subjects.map((s, i) => {
+              const blank = !isScored(s);
               const total = scoreTotal(s);
               const { grade, remark } = gradeFor(total);
-              const blank = s.ca1 == null && s.ca2 == null && s.exam == null;
               return (
                 <tr key={`${s.name}-${i}`}>
                   <td>{s.name}</td>
-                  <td>{s.ca1 ?? "—"}</td>
-                  <td>{s.ca2 ?? "—"}</td>
+                  <td>{caOf(s) ?? "—"}</td>
                   <td>{s.exam ?? "—"}</td>
                   <td><strong>{blank ? "—" : total}</strong></td>
                   <td>{blank ? "—" : grade}</td>
@@ -115,7 +114,7 @@ export default function ResultSheet({
             <tfoot>
               <tr>
                 <td>Total</td>
-                <td colSpan={3} />
+                <td colSpan={2} />
                 <td><strong>{grand}</strong></td>
                 <td colSpan={2}>out of {scored.length * 100}</td>
               </tr>
@@ -129,6 +128,24 @@ export default function ResultSheet({
           <strong>Teacher&rsquo;s comment:</strong> {result.comment}
         </p>
       )}
+
+      <div className="result-signoff">
+        {result?.headRemark && (
+          <p className="result-comment">
+            <strong>Head Teacher&rsquo;s remark:</strong> {result.headRemark}
+          </p>
+        )}
+        <div className="result-signature">
+          {signature ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={signature} alt="Head Teacher's signature" />
+          ) : (
+            <span className="result-signature-line" aria-hidden="true" />
+          )}
+          <span>Head Teacher&rsquo;s signature</span>
+        </div>
+      </div>
+
       <p className="result-key muted">
         A 70–100 Excellent · B 60–69 Very good · C 50–59 Good · D 45–49 Fair · E 40–44 Pass · F 0–39
       </p>

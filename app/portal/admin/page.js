@@ -7,12 +7,19 @@ import Link from "next/link";
 import { api } from "@/lib/firebase";
 import { usePortal, PortalShell, PortalMessage, Loading, Notice, useAction } from "@/components/portal/PortalShell";
 import PasswordForm from "@/components/portal/PasswordForm";
-import { CLASSES, GRADUATED, classroomId, classroomLabel, assignableSessions } from "@/lib/academic";
+import FeesAdmin from "@/components/portal/FeesAdmin";
+import SubjectEditor from "@/components/portal/SubjectEditor";
+import RankingView from "@/components/portal/RankingView";
+import SignatureEditor from "@/components/portal/SignatureEditor";
+import { CLASSES, GRADUATED, TERMS, classroomId, classroomLabel, assignableSessions } from "@/lib/academic";
 import { site } from "@/lib/site";
 
 const TABS = [
   { id: "people", label: "People" },
   { id: "create", label: "Create account" },
+  { id: "fees", label: "Fees" },
+  { id: "subjects", label: "Subjects" },
+  { id: "rankings", label: "Rankings" },
   { id: "settings", label: "Settings" },
   { id: "account", label: "My password" },
 ];
@@ -70,6 +77,9 @@ export default function AdminDashboard() {
       {deleted && <Notice kind="success">{deleted} has been deleted.</Notice>}
       {tab === "people" && <People users={users} reload={loadUsers} />}
       {tab === "create" && <CreateAccount onCreated={loadUsers} />}
+      {tab === "fees" && <FeesAdmin />}
+      {tab === "subjects" && <SubjectEditor />}
+      {tab === "rankings" && <RankingsTab />}
       {tab === "settings" && <Settings />}
       {tab === "account" && (
         <div className="panel portal-narrow">
@@ -337,6 +347,38 @@ function CreateAccount({ onCreated }) {
   );
 }
 
+// --- Rankings ---------------------------------------------------------------
+
+function RankingsTab() {
+  const teachable = CLASSES.filter((c) => c !== GRADUATED);
+  const [classroom, setClassroom] = useState(classroomId(teachable[0], site.campuses[0].id));
+  const [term, setTerm] = useState(TERMS[0].id);
+
+  return (
+    <>
+      <div className="form-row portal-termpick">
+        <div className="field">
+          <label htmlFor="rank-class">Classroom</label>
+          <select id="rank-class" value={classroom} onChange={(e) => setClassroom(e.target.value)}>
+            {site.campuses.map((c) =>
+              teachable.map((cls) => (
+                <option key={`${cls}-${c.id}`} value={classroomId(cls, c.id)}>{cls} — {c.state}</option>
+              ))
+            )}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="rank-term">Term</label>
+          <select id="rank-term" value={term} onChange={(e) => setTerm(e.target.value)}>
+            {TERMS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+          </select>
+        </div>
+      </div>
+      <RankingView classroom={classroom} term={term} />
+    </>
+  );
+}
+
 // --- Settings ---------------------------------------------------------------
 
 function Settings() {
@@ -344,6 +386,7 @@ function Settings() {
   const [fields, setFields] = useState([]);
   const price = useAction();
   const bio = useAction();
+  const sig = useAction();
 
   useEffect(() => {
     api("/api/admin/settings", { method: "GET" })
@@ -356,6 +399,14 @@ function Settings() {
   }, []);
 
   if (!data) return <Loading what="Loading settings" />;
+
+  async function saveSignature(headSignature) {
+    const out = await sig.run(
+      () => api("/api/admin/settings", { method: "PATCH", body: { headSignature } }),
+      headSignature ? "Signature saved. It will print on every result." : "Signature removed."
+    );
+    if (out) setData((d) => ({ ...d, headSignature: out.headSignature }));
+  }
 
   async function savePrice(e) {
     e.preventDefault();
@@ -475,6 +526,22 @@ function Settings() {
           {bio.busy ? "Saving…" : "Save fields"}
         </button>
       </form>
+
+      <section className="form">
+        <h2>Head Teacher&rsquo;s signature</h2>
+        <p className="field-note">
+          Printed on every result, whether a pupil downloads it or prints it. Draw the signature
+          or upload an image of it.
+        </p>
+        {sig.error && <p className="form-status" data-state="error" role="alert">{sig.error}</p>}
+        {sig.message && <p className="form-status" data-state="success" role="status">{sig.message}</p>}
+        <SignatureEditor
+          current={data.headSignature}
+          busy={sig.busy}
+          onSave={saveSignature}
+          onRemove={() => saveSignature(null)}
+        />
+      </section>
     </div>
   );
 }

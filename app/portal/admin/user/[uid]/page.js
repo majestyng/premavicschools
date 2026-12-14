@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { api } from "@/lib/firebase";
 import { usePortal, PortalShell, PortalMessage, Loading, Notice, useAction } from "@/components/portal/PortalShell";
 import ResultSheet from "@/components/portal/ResultSheet";
-import { CLASSES, GRADUATED, MAX_SCORES, classroomId, classroomLabel, assignableSessions } from "@/lib/academic";
+import { CLASSES, GRADUATED, MAX_SCORES, caOf, classroomId, classroomLabel, assignableSessions } from "@/lib/academic";
 import { site } from "@/lib/site";
 
 export default function AdminUser({ params }) {
@@ -226,10 +226,54 @@ export default function AdminUser({ params }) {
               </section>
 
               <section className="panel">
+                <h2>School and other fees</h2>
+                {user.fees?.length ? (
+                  <>
+                    <div className="table-scroll">
+                      <table className="table">
+                        <thead>
+                          <tr>
+                            <th>Fee</th>
+                            <th>Session</th>
+                            <th>Amount</th>
+                            <th>Status</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {user.fees.map((b) => (
+                            <tr key={`${b.id}`}>
+                              <td>{b.name}</td>
+                              <td>{b.session}</td>
+                              <td>₦{b.amount.toLocaleString()}</td>
+                              <td>
+                                {b.paid ? (
+                                  <span className="pill pill-on">Paid</span>
+                                ) : (
+                                  <span className="pill pill-off">Unpaid</span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <p className="field-note">
+                      {user.fees.some((b) => !b.paid)
+                        ? <>Outstanding: <strong>₦{user.fees.filter((b) => !b.paid).reduce((n, b) => n + b.amount, 0).toLocaleString()}</strong>. Results stay locked until this is paid.</>
+                        : "All fees are paid."}
+                    </p>
+                  </>
+                ) : (
+                  <p className="muted">No fees apply to this student yet.</p>
+                )}
+              </section>
+
+              <section className="panel">
                 <h2>Results</h2>
                 <p className="field-note">
                   Staff can only enter results for the current session. Use Correct to fix a
-                  result from any session.
+                  result from any session. The Head Teacher&rsquo;s remark is written here, and
+                  the signature is set in Settings.
                 </p>
                 {user.results?.length ? (
                   user.results.map((r) => (
@@ -238,6 +282,7 @@ export default function AdminUser({ params }) {
                       uid={uid}
                       result={r}
                       name={user.student?.bio?.fullName}
+                      signature={user.headSignature}
                       onSaved={load}
                     />
                   ))
@@ -350,18 +395,20 @@ function DeletePanel({ user, uid }) {
   );
 }
 
-function ResultBlock({ uid, result, name, onSaved }) {
+function ResultBlock({ uid, result, name, signature, onSaved }) {
   const [editing, setEditing] = useState(false);
   const entries = Object.entries(result.subjects || {})
-    .map(([id, s]) => ({ id, ...s }))
+    .map(([id, s]) => ({ id, ...s, ca: caOf(s) ?? "" }))
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   const [rows, setRows] = useState(entries);
   const [comment, setComment] = useState(result.comment || "");
+  const [headRemark, setHeadRemark] = useState(result.headRemark || "");
   const act = useAction();
 
   function begin() {
     setRows(entries);
     setComment(result.comment || "");
+    setHeadRemark(result.headRemark || "");
     setEditing(true);
   }
 
@@ -369,12 +416,12 @@ function ResultBlock({ uid, result, name, onSaved }) {
     e.preventDefault();
     const subjects = rows.map((r, i) => ({ id: r.id, name: r.name, order: i }));
     const scores = Object.fromEntries(
-      rows.map((r) => [r.id, { ca1: r.ca1 ?? "", ca2: r.ca2 ?? "", exam: r.exam ?? "" }])
+      rows.map((r) => [r.id, { ca: r.ca ?? "", exam: r.exam ?? "" }])
     );
     const out = await act.run(() =>
       api("/api/admin/results", {
         method: "PUT",
-        body: { uid, session: result.session, term: result.term, subjects, scores, comment },
+        body: { uid, session: result.session, term: result.term, subjects, scores, comment, headRemark },
       })
     );
     if (out) {
@@ -388,7 +435,7 @@ function ResultBlock({ uid, result, name, onSaved }) {
   if (!editing) {
     return (
       <div>
-        <ResultSheet session={result.session} term={result.term} name={name} result={result} />
+        <ResultSheet session={result.session} term={result.term} name={name} result={result} signature={signature} />
         <p className="muted result-by">
           Last saved by {result.updatedBy || "—"}
           {result.updatedAt ? `, ${new Date(result.updatedAt).toLocaleString("en-GB")}` : ""}
@@ -409,8 +456,7 @@ function ResultBlock({ uid, result, name, onSaved }) {
           <thead>
             <tr>
               <th>Subject</th>
-              <th>1st CA <span className="muted">/{MAX_SCORES.ca1}</span></th>
-              <th>2nd CA <span className="muted">/{MAX_SCORES.ca2}</span></th>
+              <th>CA <span className="muted">/{MAX_SCORES.ca}</span></th>
               <th>Exam <span className="muted">/{MAX_SCORES.exam}</span></th>
             </tr>
           </thead>
@@ -426,7 +472,7 @@ function ResultBlock({ uid, result, name, onSaved }) {
                     onChange={(e) => set(i, "name", e.target.value)}
                   />
                 </td>
-                {["ca1", "ca2", "exam"].map((k) => (
+                {["ca", "exam"].map((k) => (
                   <td key={k}>
                     <input
                       type="number"
@@ -448,7 +494,7 @@ function ResultBlock({ uid, result, name, onSaved }) {
         type="button"
         className="btn btn-outline btn-sm"
         onClick={() =>
-          setRows((xs) => [...xs, { id: `new${Date.now()}`, name: "", ca1: "", ca2: "", exam: "" }])
+          setRows((xs) => [...xs, { id: `new${Date.now()}`, name: "", ca: "", exam: "" }])
         }
       >
         Add a subject
@@ -461,6 +507,16 @@ function ResultBlock({ uid, result, name, onSaved }) {
           maxLength={600}
           value={comment}
           onChange={(e) => setComment(e.target.value)}
+        />
+      </div>
+      <div className="field">
+        <label htmlFor={`head-remark-${result.session}-${result.term}`}>Head Teacher&rsquo;s remark</label>
+        <textarea
+          id={`head-remark-${result.session}-${result.term}`}
+          rows={3}
+          maxLength={600}
+          value={headRemark}
+          onChange={(e) => setHeadRemark(e.target.value)}
         />
       </div>
       {act.error && <p className="form-status" data-state="error" role="alert">{act.error}</p>}

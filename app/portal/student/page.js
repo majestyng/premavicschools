@@ -8,6 +8,7 @@ import { api } from "@/lib/firebase";
 import { usePortal, PortalShell, PortalMessage, Loading, Notice, useAction } from "@/components/portal/PortalShell";
 import ResultSheet from "@/components/portal/ResultSheet";
 import PasswordForm from "@/components/portal/PasswordForm";
+import StudentFees from "@/components/portal/StudentFees";
 import { TERMS, sessionOptions } from "@/lib/academic";
 import { site } from "@/lib/site";
 
@@ -27,6 +28,7 @@ export default function StudentDashboard() {
       subtitle={`${me.placement?.class || ""}${campus ? ` · ${campus.name}` : ""}`}
     >
       <div className="portal-stack">
+        <StudentFees />
         <Pin me={me} />
         <CheckResult me={me} />
         <BioSummary me={me} />
@@ -57,7 +59,7 @@ function Pin({ me }) {
     // Back from Paystack: ?reference=... (Paystack also adds ?trxref=).
     const params = new URLSearchParams(window.location.search);
     const reference = params.get("reference") || params.get("trxref");
-    if (reference) {
+    if (reference && params.get("payment") !== "fees") {
       window.history.replaceState(null, "", window.location.pathname);
       act
         .run(() => api("/api/student/pin", { body: { reference } }))
@@ -202,6 +204,7 @@ function CheckResult({ me }) {
           name={shown.name}
           email={me.email}
           result={shown.result}
+          signature={shown.headSignature}
           printable
         />
       )}

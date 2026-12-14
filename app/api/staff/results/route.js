@@ -1,7 +1,7 @@
 // /api/staff/results — one pupil's result for this term.
 //
 //   GET  ?term=1st&student=<uid>
-//   PUT  { term, student, scores:{ subjectId:{ca1,ca2,exam} }, comment }
+//   PUT  { term, student, scores:{ subjectId:{ca,exam} }, comment }
 //
 // Staff can only write for the CURRENT session, and only for pupils in their
 // classroom TODAY. Both are re-checked on every request. Corrections to an
