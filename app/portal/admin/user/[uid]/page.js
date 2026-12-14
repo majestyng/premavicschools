@@ -57,7 +57,11 @@ export default function AdminUser({ params }) {
 
   const isStudent = user?.role === "student";
   const isStaff = user?.role === "staff";
-  const repeatTo = user?.placement?.class ? previousClass(user.placement.class) : null;
+  const currentClass =
+    user?.placement?.class || user?.student?.baseline?.class || user?.student?.class || null;
+  const repeatTo = currentClass && currentClass !== GRADUATED
+    ? previousClass(currentClass === "Year 5" ? "Year 6" : currentClass)
+    : null;
   const teachable = CLASSES.filter((c) => c !== GRADUATED);
   const sessions = assignableSessions();
   const title = user
@@ -225,27 +229,31 @@ export default function AdminUser({ params }) {
                     {user.baseline.session} session.
                   </p>
                 )}
-                {repeatTo && user.placement?.class !== GRADUATED && (
-                  <div className="panel-actions" style={{ marginTop: "1rem" }}>
+                <div className="panel-actions" style={{ marginTop: "1rem", alignItems: "flex-start", flexDirection: "column" }}>
+                  {repeatTo ? (
                     <button
                       type="button"
                       className="btn btn-caution btn-sm"
                       disabled={act.busy}
                       onClick={() => {
                         const name = user.student?.bio?.fullName || "this pupil";
-                        if (!confirm(`Move ${name} down to ${repeatTo} to repeat the previous class?`)) return;
+                        if (!confirm(`Move ${name} down to ${repeatTo} to repeat the previous class? This is only for extremely poor grades.`)) return;
                         patch({ action: "repeat" }, `Pupil moved down to ${repeatTo} to repeat.`);
                       }}
                     >
-                      Repeat previous class
+                      Repeat previous class ({repeatTo})
                     </button>
-                  </div>
-                )}
-                <p className="field-note">
-                  Only use <strong>Repeat previous class</strong> when a pupil must repeat a
-                  year because of extremely poor grades. It moves them down one class now;
-                  they move up again on 1 September.
-                </p>
+                  ) : (
+                    <p className="field-note">
+                      This pupil cannot be moved down any further.
+                    </p>
+                  )}
+                  <p className="field-note">
+                    Only use <strong>Repeat previous class</strong> when a pupil must repeat a
+                    year because of extremely poor grades. It moves them down one class now;
+                    they move up again on 1 September.
+                  </p>
+                </div>
               </section>
 
               <PassportEditor studentId={uid} name={user.student?.bio?.fullName} />
