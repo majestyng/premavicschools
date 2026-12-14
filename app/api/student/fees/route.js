@@ -4,7 +4,7 @@
 //   POST { reference }             -> confirm a payment Paystack sent the parent back with
 
 import { route, body, ok, callerWithRole, studentFor, ApiError } from "@/lib/server/api";
-import { billsForStudent, remindersFor, startFeeCheckout, redeemFeePayment } from "@/lib/server/fees";
+import { billsForStudent, takeReminders, startFeeCheckout, redeemFeePayment } from "@/lib/server/fees";
 import { paystackConfigured } from "@/lib/server/paystack";
 
 export const GET = route(async (request) => {
@@ -14,7 +14,8 @@ export const GET = route(async (request) => {
   return ok({
     bills,
     owed,
-    reminders: await remindersFor(sid),
+    // Handed out once, then marked seen: shown at the next login only.
+    reminders: await takeReminders(sid),
     paymentsEnabled: paystackConfigured(),
   });
 });
