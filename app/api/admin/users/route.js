@@ -1,4 +1,4 @@
-// POST /api/admin/users — create a student or staff account.
+// POST /api/admin/users — create a parent (student portal) or staff account.
 // Admins only. There is no public sign-up anywhere in the portal.
 //
 // Returns the generated password once, so the admin can pass it on. It is
@@ -16,15 +16,8 @@ import {
   isEmail,
 } from "@/lib/server/api";
 import { adminAuth, read, write } from "@/lib/server/firebase-admin";
-import {
-  isCampus,
-  isClass,
-  isClassroom,
-  audit,
-  ensureBioFields,
-  placement,
-} from "@/lib/server/portal";
-import { currentSession, assignableSessions, GRADUATED, CLASSES } from "@/lib/academic";
+import { isClassroom, audit, placement } from "@/lib/server/portal";
+import { currentSession, CLASSES } from "@/lib/academic";
 
 export const POST = route(async (request) => {
   const admin = await callerWithRole(request, "admin");
@@ -39,21 +32,10 @@ export const POST = route(async (request) => {
     throw new ApiError("Role must be student or staff.", 400);
   }
 
-  // Role-specific checks before we create anything.
-  let classSession = currentSession();
-  if (role === "student") {
-    if (!isCampus(data.campus)) throw new ApiError("Choose a campus.", 400);
-    if (!isClass(data.class)) throw new ApiError("Choose a class.", 400);
-    if (data.class === GRADUATED) {
-      throw new ApiError("A new student cannot start as Graduated.", 400);
-    }
-    if (data.classSession !== undefined) {
-      if (!assignableSessions().includes(data.classSession)) {
-        throw new ApiError("Choose this session or the next one.", 400);
-      }
-      classSession = data.classSession;
-    }
-  } else {
+  // A "student" account is a parent account: the parent adds their children
+  // from the dashboard, and each child is placed once staff or an admin
+  // approves it. Only staff accounts need extra details at creation.
+  if (role === "staff") {
     requireFields(data, ["name"]);
     if (data.classroom && !isClassroom(data.classroom)) {
       throw new ApiError("That classroom is not valid.", 400);
@@ -85,19 +67,7 @@ export const POST = route(async (request) => {
   }
 
   try {
-    if (role === "student") {
-      await ensureBioFields();
-      await write(`students/${user.uid}`, {
-        email,
-        campus: data.campus,
-        // Store the class once, with the session it is for. Promotion on
-        // 1 September is then arithmetic, not a scheduled job.
-        baseline: { class: data.class, session: classSession },
-        bio: {},
-        bioComplete: false,
-        createdAt: Date.now(),
-      });
-    } else {
+    if (role === "staff") {
       await write(`staff/${user.uid}`, {
         email,
         name: String(data.name).trim(),
@@ -143,11 +113,14 @@ export const GET = route(async (request) => {
   const rows = Object.entries(users).map(([uid, u]) => {
     const row = { uid, email: u.email, role: u.role, name: u.name || "", disabled: !!u.disabled };
     if (u.role === "student") {
-      const s = students[uid] || {};
-      row.name = s.bio?.fullName || "";
-      row.campus = s.campus;
-      row.class = placement(s, session).class;
-      row.bioComplete = !!s.bioComplete;
+      const s = students[uid];
+      row.hasOwnStudent = Boolean(s);
+      row.name = s?.bio?.fullName || "";
+      row.campus = s?.campus;
+      row.class = s ? placement(s, session).class : null;
+      // A parent account with no student record of its own has nothing to
+      // fill in; its children carry the bio data.
+      row.bioComplete = s ? !!s.bioComplete : true;
     }
     if (u.role === "staff") row.classroom = staff[uid]?.classroom || null;
     return row;

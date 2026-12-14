@@ -40,9 +40,9 @@ const programmes = [
     shape: "primary",
     age: "Ages 5–11",
     intro:
-      "Six years to build a thinker. We teach the Nigerian national curriculum with depth rather than haste, and prepare pupils thoroughly for Common Entrance and the secondary schools they are aiming for.",
+      "Five years to build a thinker. We teach the Nigerian national curriculum with depth rather than haste, and prepare pupils thoroughly for Common Entrance and the secondary schools they are aiming for.",
     dayLabel: "Common Entrance preparation",
-    day: "From primary five, pupils sit regular practice papers and get focused coaching for Common Entrance and secondary school entrance exams.",
+    day: "From primary four, pupils sit regular practice papers and get focused coaching for Common Entrance and secondary school entrance exams.",
   },
 ];
 

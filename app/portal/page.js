@@ -10,11 +10,7 @@ import { signIn, watchUser, api, firebaseReady, portalHint, setPortalHint } from
 import { HOME_FOR } from "@/components/portal/PortalShell";
 
 const destination = (me) =>
-  me.mustChangePassword
-    ? "/portal/account"
-    : me.role === "student" && !me.bioComplete
-      ? "/portal/student/bio"
-      : HOME_FOR[me.role] || "/portal";
+  me.mustChangePassword ? "/portal/account" : HOME_FOR[me.role] || "/portal";
 
 export default function SignIn() {
   const router = useRouter();
@@ -45,7 +41,7 @@ export default function SignIn() {
       setPhase("redirecting");
 
       // Same person as last time: go straight there. The dashboard does its
-      // own checks (password, bio data) and redirects again if it needs to.
+      // own checks (password) and redirects again if it needs to.
       if (hint?.uid === user.uid && HOME_FOR[hint.role]) {
         router.replace(HOME_FOR[hint.role]);
         return;

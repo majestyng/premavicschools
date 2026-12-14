@@ -15,18 +15,16 @@ export const HOME_FOR = {
 };
 
 /**
- * The one page this user belongs on right now, in priority order: set your own
- * password, then fill in bio data, then your dashboard.
+ * The one page this user belongs on right now: set your own password, then
+ * your dashboard. Parents are not asked to fill in bio data for themselves;
+ * they add their children from the dashboard instead.
  *
  * Every redirect in the portal asks this one function, so no two pages can
- * disagree and bounce the user between them. A brand-new student has both a
- * password to change and bio data to fill in, and two pages each insisting on
- * their own step is what made the screen flash.
+ * disagree and bounce the user between them.
  */
 export function requiredPath(me) {
   if (!me) return "/portal";
   if (me.mustChangePassword) return "/portal/account";
-  if (me.role === "student" && !me.bioComplete) return "/portal/student/bio";
   return HOME_FOR[me.role] || "/portal";
 }
 
@@ -52,7 +50,7 @@ export function usePortal(expectedRole) {
 
       const here = window.location.pathname;
       const needed = requiredPath(data);
-      const pending = data.mustChangePassword || (data.role === "student" && !data.bioComplete);
+      const pending = data.mustChangePassword;
 
       // Something to do first, and we are not on the page for it.
       if (pending && needed !== here) {

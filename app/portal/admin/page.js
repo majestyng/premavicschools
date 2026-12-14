@@ -13,7 +13,7 @@ import SubjectEditor from "@/components/portal/SubjectEditor";
 import RankingView from "@/components/portal/RankingView";
 import SignatureEditor from "@/components/portal/SignatureEditor";
 import ChildRequests from "@/components/portal/ChildRequests";
-import { CLASSES, GRADUATED, TERMS, classroomId, classroomLabel, assignableSessions } from "@/lib/academic";
+import { CLASSES, GRADUATED, TERMS, classroomId, classroomLabel } from "@/lib/academic";
 import { site } from "@/lib/site";
 
 const TABS = [
@@ -220,7 +220,7 @@ function CreateAccount({ onCreated }) {
 
     const body =
       role === "student"
-        ? { role, email: f.email, campus: f.campus, class: f.class, classSession: f.classSession }
+        ? { role, email: f.email }
         : {
             role,
             email: f.email,
@@ -237,7 +237,6 @@ function CreateAccount({ onCreated }) {
   }
 
   const teachable = CLASSES.filter((c) => c !== GRADUATED);
-  const sessions = assignableSessions();
 
   return (
     <div className="split">
@@ -251,7 +250,7 @@ function CreateAccount({ onCreated }) {
         <div className="field">
           <label htmlFor="new-role">Account type</label>
           <select id="new-role" name="role" value={role} onChange={(e) => setRole(e.target.value)}>
-            <option value="student">Student / parent</option>
+            <option value="student">Parent account</option>
             <option value="staff">Staff</option>
           </select>
         </div>
@@ -282,41 +281,11 @@ function CreateAccount({ onCreated }) {
             </div>
           </>
         ) : (
-          <>
-            <div className="field">
-              <label htmlFor="new-campus">Campus</label>
-              <select id="new-campus" name="campus" required defaultValue={site.campuses[0].id}>
-                {site.campuses.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name} — {c.state}</option>
-                ))}
-              </select>
-            </div>
-            <div className="form-row">
-              <div className="field">
-                <label htmlFor="new-class">Class</label>
-                <select id="new-class" name="class" required defaultValue="KG 1">
-                  {teachable.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
-              </div>
-              <div className="field">
-                <label htmlFor="new-class-session">For session</label>
-                <select id="new-class-session" name="classSession" defaultValue={sessions[0]}>
-                  {sessions.map((s, i) => (
-                    <option key={s} value={s}>{s}{i === 0 ? " (current)" : " (next)"}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            <span className="field-note">
-              The class moves up by itself each 1 September, and you can change it at any
-              time. Enrolling in August for the coming year? Choose the next session, so the
-              pupil isn&rsquo;t promoted a second time on 1 September.
-            </span>
-            <p className="field-note">
-              The student fills in their bio data (full name, date of birth and so on)
-              the first time they sign in.
-            </p>
-          </>
+          <p className="field-note">
+            The parent adds each child from their own dashboard, with the child&rsquo;s bio
+            data, class and campus. Staff or an admin then approve the child before they are
+            placed in a class.
+          </p>
         )}
 
         {error && <p className="form-status" data-state="error" role="alert">{error}</p>}

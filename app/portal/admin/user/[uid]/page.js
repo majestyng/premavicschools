@@ -10,7 +10,7 @@ import { api } from "@/lib/firebase";
 import { usePortal, PortalShell, PortalMessage, Loading, Notice, useAction } from "@/components/portal/PortalShell";
 import ResultSheet from "@/components/portal/ResultSheet";
 import PassportEditor from "@/components/portal/PassportEditor";
-import { CLASSES, GRADUATED, MAX_SCORES, caOf, classroomId, classroomLabel, assignableSessions } from "@/lib/academic";
+import { CLASSES, GRADUATED, MAX_SCORES, caOf, classroomId, classroomLabel, assignableSessions, previousClass } from "@/lib/academic";
 import { site } from "@/lib/site";
 
 export default function AdminUser({ params }) {
@@ -57,6 +57,7 @@ export default function AdminUser({ params }) {
 
   const isStudent = user?.role === "student";
   const isStaff = user?.role === "staff";
+  const repeatTo = user?.placement?.class ? previousClass(user.placement.class) : null;
   const teachable = CLASSES.filter((c) => c !== GRADUATED);
   const sessions = assignableSessions();
   const title = user
@@ -160,7 +161,18 @@ export default function AdminUser({ params }) {
             </section>
           )}
 
-          {isStudent && (
+          {isStudent && user.hasOwnStudent === false && (
+            <section className="panel">
+              <h2>Children</h2>
+              <p className="field-note">
+                This is a parent account. The parent adds each child from their dashboard;
+                an approved child appears in the People list with its own class, bio data
+                and passport.
+              </p>
+            </section>
+          )}
+
+          {isStudent && user.hasOwnStudent !== false && (
             <>
               <section className="panel">
                 <h2>Class and campus</h2>
@@ -213,6 +225,27 @@ export default function AdminUser({ params }) {
                     {user.baseline.session} session.
                   </p>
                 )}
+                {repeatTo && user.placement?.class !== GRADUATED && (
+                  <div className="panel-actions" style={{ marginTop: "1rem" }}>
+                    <button
+                      type="button"
+                      className="btn btn-caution btn-sm"
+                      disabled={act.busy}
+                      onClick={() => {
+                        const name = user.student?.bio?.fullName || "this pupil";
+                        if (!confirm(`Move ${name} down to ${repeatTo} to repeat the previous class?`)) return;
+                        patch({ action: "repeat" }, `Pupil moved down to ${repeatTo} to repeat.`);
+                      }}
+                    >
+                      Repeat previous class
+                    </button>
+                  </div>
+                )}
+                <p className="field-note">
+                  Only use <strong>Repeat previous class</strong> when a pupil must repeat a
+                  year because of extremely poor grades. It moves them down one class now;
+                  they move up again on 1 September.
+                </p>
               </section>
 
               <PassportEditor studentId={uid} name={user.student?.bio?.fullName} />

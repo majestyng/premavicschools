@@ -9,10 +9,10 @@ import { api } from "@/lib/firebase";
 import { useAction, Loading, Notice } from "@/components/portal/PortalShell";
 import { site } from "@/lib/site";
 
-export default function ChildrenPanel({ selfId, selfName, active, onSelect }) {
+export default function ChildrenPanel({ selfId, selfName, active, onSelect, showSelf = true, startOpen = false }) {
   const [data, setData] = useState(null);
   const [loadError, setLoadError] = useState("");
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(startOpen);
   const [note, setNote] = useState("");
   const act = useAction();
 
@@ -31,8 +31,11 @@ export default function ChildrenPanel({ selfId, selfName, active, onSelect }) {
   // fall back to the account holder instead of failing every request.
   useEffect(() => {
     if (!data) return;
-    if (active !== selfId && !data.children.some((c) => c.id === active)) onSelect(selfId);
-  }, [data, active, selfId, onSelect]);
+    if (active === selfId || data.children.some((c) => c.id === active)) return;
+    // A parent-only account with no children is already on its empty state.
+    if (!showSelf && !data.children.length) return;
+    onSelect(showSelf ? selfId : data.children[0]?.id || null);
+  }, [data, active, selfId, onSelect, showSelf]);
 
   async function cancel(id) {
     if (!confirm("Cancel this request?")) return;
@@ -72,9 +75,11 @@ export default function ChildrenPanel({ selfId, selfName, active, onSelect }) {
       </p>
 
       <div className="gallery-toggle" role="group" aria-label="Choose a child" style={{ justifyContent: "flex-start" }}>
-        <button type="button" className="gallery-chip" aria-selected={selfActive} onClick={() => onSelect(selfId)}>
-          {selfName || "My account"}
-        </button>
+        {showSelf && (
+          <button type="button" className="gallery-chip" aria-selected={selfActive} onClick={() => onSelect(selfId)}>
+            {selfName || "My account"}
+          </button>
+        )}
         {data.children.map((c) => (
           <button
             key={c.id}

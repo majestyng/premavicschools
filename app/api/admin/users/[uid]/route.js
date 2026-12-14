@@ -30,6 +30,7 @@ import { passportFor } from "@/lib/server/passports";
 import {
   currentSession,
   assignableSessions,
+  previousClass,
   sessionLabel,
 } from "@/lib/academic";
 
@@ -58,10 +59,11 @@ export const GET = route(async (request, { params }) => {
   const out = { uid, ...user, isWard: Boolean(user.isWard) };
 
   if (user.role === "student") {
-    const student = (await read(`students/${uid}`)) || {};
-    out.student = student;
-    out.placement = placement(student);
-    out.baseline = student.baseline || null;
+    const student = await read(`students/${uid}`);
+    out.student = student || {};
+    out.hasOwnStudent = Boolean(student);
+    out.placement = placement(student || {});
+    out.baseline = student?.baseline || null;
     out.bioFields = await bioFields();
 
     // Results are stored per session, so walk every session we have.
@@ -122,7 +124,22 @@ export const PATCH = route(async (request, { params }) => {
   if (user.role === "student") {
     const patch = {};
 
-    if (data.class !== undefined) {
+    if (data.action === "repeat") {
+      // Demotion is deliberately admin-only and rare: a pupil repeats the
+      // previous class because their grades are extremely poor. The new
+      // baseline puts them there now; they move up again next 1 September.
+      const student = await read(`students/${uid}`);
+      if (!student) {
+        throw new ApiError("This parent account has no class of its own to repeat.", 400);
+      }
+      const now = placement(student, session).class;
+      const prev = now ? previousClass(now) : null;
+      if (!prev || now === "Graduated") {
+        throw new ApiError("This pupil cannot be moved down any further.", 400);
+      }
+      patch.baseline = { class: prev, session };
+      changes.repeat = { from: now, to: prev };
+    } else if (data.class !== undefined) {
       if (!isClass(data.class)) throw new ApiError("Choose a class.", 400);
       let forSession = session;
       if (data.classSession !== undefined) {

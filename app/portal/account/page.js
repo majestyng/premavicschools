@@ -4,11 +4,20 @@
 // Also where someone still on the password they were given is sent.
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { usePortal, PortalShell, PortalMessage, Loading, Notice, HOME_FOR } from "@/components/portal/PortalShell";
 import PasswordForm from "@/components/portal/PasswordForm";
 
 export default function Account() {
+  const router = useRouter();
   const { me, loading, error, refresh } = usePortal();
+
+  async function onChanged() {
+    await refresh();
+    // First sign-in is finished: go straight to the dashboard, where a new
+    // parent adds their children.
+    router.replace(HOME_FOR[me?.role] || "/portal");
+  }
 
   if (loading) return <section className="section"><div className="wrap"><Loading /></div></section>;
   if (error) return <PortalMessage kind="error">{error}</PortalMessage>;
@@ -27,7 +36,7 @@ export default function Account() {
       )}
 
       <div className="panel portal-narrow">
-        <PasswordForm me={me} onChanged={refresh} />
+        <PasswordForm me={me} onChanged={onChanged} />
       </div>
     </PortalShell>
   );

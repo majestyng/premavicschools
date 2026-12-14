@@ -43,7 +43,7 @@ Everything in it is optional. Albums with a date are listed newest first.
 To write your own captions, add captions.json in the same folder:
 
     {
-      "01-relay-race.jpg": "The Year 5 relay team on the home straight",
+      "01-relay-race.jpg": "The Year 4 relay team on the home straight",
       "02-medals.jpg": "Medals for the winning house"
     }
 

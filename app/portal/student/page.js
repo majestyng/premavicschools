@@ -32,7 +32,11 @@ export default function StudentDashboard() {
     } catch {
       /* private mode */
     }
-    const valid = saved && me.children?.some((c) => c.id === saved) ? saved : null;
+    const children = me.children || [];
+    let valid = saved && children.some((c) => c.id === saved) ? saved : null;
+    // A parent account has no student of its own. With approved children,
+    // open on the first one rather than an empty dashboard.
+    if (!valid && !me.hasOwnStudent && children.length) valid = children[0].id;
     setActiveStudent(valid);
     setActive(valid);
     setRestored(true);
@@ -41,11 +45,12 @@ export default function StudentDashboard() {
 
   if (loading) return <section className="section"><div className="wrap"><Loading /></div></section>;
   if (error) return <PortalMessage kind="error">{error}</PortalMessage>;
-  if (!me?.bioComplete || !restored) return <section className="section"><div className="wrap"><Loading /></div></section>;
+  if (!me || !restored) return <section className="section"><div className="wrap"><Loading /></div></section>;
 
-  const activeId = active || me.uid;
-  const isSelf = activeId === me.uid;
-  const child = isSelf ? null : me.children?.find((c) => c.id === activeId);
+  const ownId = me.hasOwnStudent ? me.uid : null;
+  const activeId = active || ownId || me.children?.[0]?.id || null;
+  const isSelf = activeId === me.uid && Boolean(me.hasOwnStudent);
+  const child = isSelf || !activeId ? null : me.children?.find((c) => c.id === activeId);
   const campus = site.campuses.find((c) => c.id === (isSelf ? me.placement?.campus : child?.campus));
   const shownClass = isSelf ? me.placement?.class : child?.class;
 
@@ -65,17 +70,35 @@ export default function StudentDashboard() {
   return (
     <PortalShell
       me={me}
-      title={child?.name || me.name || "Student & parent portal"}
+      title={child?.name || (isSelf ? me.name : "") || "Parent portal"}
       subtitle={`${shownClass || ""}${campus ? ` · ${campus.name}` : ""}`}
     >
       <div className="portal-stack">
-        <ChildrenPanel selfId={me.uid} selfName={me.name} active={activeId} onSelect={choose} />
-        <div key={activeId} className="portal-stack">
-          <StudentFees />
-          <Pin me={me} />
-          <CheckResult me={me} />
-          {isSelf && <BioSummary me={me} />}
-        </div>
+        <ChildrenPanel
+          selfId={me.uid}
+          selfName={me.name}
+          active={activeId}
+          onSelect={choose}
+          showSelf={Boolean(me.hasOwnStudent)}
+          startOpen={!me.hasOwnStudent && !(me.children?.length)}
+        />
+        {activeId ? (
+          <div key={activeId} className="portal-stack">
+            <StudentFees />
+            <Pin me={me} />
+            <CheckResult me={me} />
+            {isSelf && <BioSummary me={me} />}
+          </div>
+        ) : (
+          <section className="panel">
+            <h2>Welcome to the parent portal</h2>
+            <p className="field-note">
+              You have not added any children yet. Use the form above to tell us about your
+              first child; the school will confirm their place, then their results, fees and
+              PIN will appear here.
+            </p>
+          </section>
+        )}
         <section className="panel" id="password">
           <PasswordForm me={me} onChanged={refresh} />
         </section>

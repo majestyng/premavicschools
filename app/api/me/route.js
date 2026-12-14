@@ -21,19 +21,22 @@ export const GET = route(async (request) => {
   };
 
   if (c.role === "student") {
-    const student = (await read(`students/${c.uid}`)) || {};
+    // A parent account may have no student record of its own: children are
+    // added from the dashboard and filed separately once the school approves.
+    const student = await read(`students/${c.uid}`);
     const fields = await bioFields();
-    const bio = student.bio || {};
+    const bio = student?.bio || {};
     return ok({
       ...base,
       bio,
       bioFields: fields,
-      bioComplete: bioIsComplete(bio, fields),
-      placement: placement(student, session),
-      name: bio.fullName || "",
+      bioComplete: student ? bioIsComplete(bio, fields) : false,
+      placement: student ? placement(student, session) : null,
+      hasOwnStudent: Boolean(student),
+      name: bio.fullName || c.profile.name || "",
       children: await childrenOf(c.uid),
       pinPrice: await pinPrice(),
-      hasPin: Boolean(await read(`pins/${sessionKey(session)}/${c.uid}`)),
+      hasPin: student ? Boolean(await read(`pins/${sessionKey(session)}/${c.uid}`)) : false,
     });
   }
 
