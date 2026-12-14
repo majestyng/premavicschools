@@ -6,8 +6,28 @@
 import { useState } from "react";
 import Image from "next/image";
 
-// Left blank until the message is ready to publish.
-const MESSAGE = "";
+const MESSAGE = [
+  "I welcome you once again to PREMAVIC SCHOOLS: Home away from home and a quintessence of excellence.",
+  "Please permit me to reassure you that partnership with Premavic Schools on your child's academic journey, in preparation for life, comes with no regret. Qualitative education awaits them.",
+];
+
+const PROMISES = [
+  "NO BULLYING",
+  "NO FOUL LANGUAGE",
+  "EXCELLENT TUTELAGE",
+  "CONFIDENCE AND POISE",
+  "SEAMLESS ADMISSION INTO TOP NOTCH SECONDARY SCHOOL OF CHOICE",
+  "FLUENT SPEECH, and lots more await your child(ren).",
+];
+
+const PORTAL_WELCOME = [
+  "Welcome to the Premavic Schools Portal: your central hub for staying connected, informed, and supported throughout the academic journey.",
+  "As proprietor, I am delighted to welcome our pupils (Darling Stars), parents, guardians and staff to a digital space built around excellence, character and partnership. Whether you are logging in to check timetables, review assessments, check results, manage fees or follow school announcements, this portal is designed to make daily school life simpler and more transparent.",
+  "To our pupils: use this platform with discipline and curiosity. Real growth happens when digital tools back up hard work in the classroom, respect for others, and pride in your goals.",
+  "To our esteemed parents and guardians: thank you for trusting us with your children's education. Your active involvement at home, paired with guidance from our teachers, is what turns potential into lasting achievement.",
+  "To our dear staff: thank you for bringing patience, professionalism and care to every learner every day.",
+  "If you ever run into login trouble or need support, please reach out to the ICT or administrative desk so we can help right away. Here is to a productive, safe and rewarding time at school.",
+];
 
 export default function CeoProfile() {
   const [open, setOpen] = useState(null); // profile | message | null
@@ -94,7 +114,14 @@ export default function CeoProfile() {
         {open === "message" && (
           <div className="ceo-panel prose" id="ceo-message">
             <h3>A message from the Proprietress</h3>
-            {MESSAGE ? <p>{MESSAGE}</p> : <p className="muted">The message will be shared here soon.</p>}
+            {MESSAGE.map((p) => <p key={p}>{p}</p>)}
+            <ul>
+              {PROMISES.map((p) => <li key={p}><strong>{p}</strong></li>)}
+            </ul>
+            <p><strong>WE LOOK FORWARD TO PARTNERING WITH YOU ON THE JOURNEY OF PREPARING YOUR CHILDREN FOR A GLORIOUS FUTURE.</strong></p>
+
+            <h4>Welcome to the Premavic Schools Portal</h4>
+            {PORTAL_WELCOME.map((p) => <p key={p}>{p}</p>)}
           </div>
         )}
       </div>
