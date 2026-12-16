@@ -71,7 +71,7 @@ export default function ResultSheet({
           <img className="result-passport" src={passport} alt={`Passport photograph of ${name || "the student"}`} />
         )}
         {downloadable && (
-          <div className="result-tools">
+          <div className="result-tools no-print">
             <button
               type="button"
               className="btn btn-primary btn-sm"

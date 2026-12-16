@@ -1,7 +1,9 @@
 "use client";
 
 // Student & parent: school and other fees. Pay the bills you choose through
-// Paystack. Results stay locked until every bill is paid.
+// Paystack. School fees can be paid in parts (at least 70% first, the rest
+// later); other fees are paid in full. Results stay locked until every bill
+// is paid.
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/firebase";
@@ -9,10 +11,18 @@ import { useAction, Loading, Notice } from "@/components/portal/PortalShell";
 
 const naira = (n) => `₦${Number(n || 0).toLocaleString()}`;
 const TERM_LABEL = { "1st": "1st term", "2nd": "2nd term", "3rd": "3rd term" };
+const MIN_PART = 0.7; // school fees: at least 70% must be covered first
+
+// The smallest part payment the server will accept for this bill.
+function minPart(bill) {
+  const minimum = Math.ceil(bill.amount * MIN_PART);
+  return Math.min(Math.max(minimum - bill.paidAmount, 1), bill.outstanding);
+}
 
 export default function StudentFees() {
   const [data, setData] = useState(null);
   const [picked, setPicked] = useState([]);
+  const [amounts, setAmounts] = useState({});
   const [loadError, setLoadError] = useState("");
   const act = useAction();
 
@@ -45,16 +55,31 @@ export default function StudentFees() {
   if (!data) return <section className="panel"><Loading what="Checking your fees" /></section>;
 
   const unpaid = data.bills.filter((b) => !b.paid);
-  const chosenTotal = unpaid
-    .filter((b) => picked.includes(b.id))
-    .reduce((n, b) => n + b.amount, 0);
+  const billById = Object.fromEntries(data.bills.map((b) => [b.id, b]));
+  const chosenItems = () =>
+    picked
+      .map((id) => {
+        const bill = billById[id];
+        if (!bill || bill.paid) return null;
+        const typed = Number(amounts[id]);
+        const amount =
+          bill.kind === "school" && Number.isFinite(typed) && typed > 0 ? typed : bill.outstanding;
+        return { id, amount };
+      })
+      .filter(Boolean);
+  const chosenTotal = chosenItems().reduce((n, i) => n + i.amount, 0);
 
-  function toggle(id) {
-    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  function toggle(bill) {
+    if (picked.includes(bill.id)) {
+      setPicked(picked.filter((x) => x !== bill.id));
+      return;
+    }
+    setPicked([...picked, bill.id]);
+    setAmounts((a) => ({ ...a, [bill.id]: String(bill.outstanding) }));
   }
 
-  async function pay(itemIds) {
-    const out = await act.run(() => api("/api/student/fees", { body: { action: "pay", itemIds } }));
+  async function pay(items) {
+    const out = await act.run(() => api("/api/student/fees", { body: { action: "pay", items } }));
     if (out?.url) window.location.href = out.url;
   }
 
@@ -79,7 +104,8 @@ export default function StudentFees() {
         <>
           <p className="field-note">
             Outstanding: <strong>{naira(data.owed)}</strong>. Results are locked until every
-            bill below is paid.
+            bill below is paid in full. School fees can be paid in parts: at least{" "}
+            {Math.round(MIN_PART * 100)}% now, the rest later. Other fees are paid in full.
           </p>
           <div className="table-scroll">
             <table className="table">
@@ -101,15 +127,46 @@ export default function StudentFees() {
                           type="checkbox"
                           aria-label={`Pay ${b.name}`}
                           checked={picked.includes(b.id)}
-                          onChange={() => toggle(b.id)}
+                          onChange={() => toggle(b)}
                         />
                       )}
                     </td>
-                    <td>{b.name}</td>
+                    <td>
+                      {b.name}
+                      {!b.paid && picked.includes(b.id) && b.kind === "school" && b.outstanding > 0 && (
+                        <div className="fee-part">
+                          <label htmlFor={`part-${b.id}`}>Paying now</label>
+                          <input
+                            id={`part-${b.id}`}
+                            type="number"
+                            inputMode="numeric"
+                            min={minPart(b)}
+                            max={b.outstanding}
+                            step="50"
+                            value={amounts[b.id] ?? String(b.outstanding)}
+                            onChange={(e) =>
+                              setAmounts((a) => ({ ...a, [b.id]: e.target.value }))
+                            }
+                          />
+                          <span className="hint">
+                            Up to {naira(b.outstanding)}. At least {naira(minPart(b))} unless
+                            this clears the bill.
+                          </span>
+                        </div>
+                      )}
+                    </td>
                     <td>{TERM_LABEL[b.term] || b.term}, {b.session}</td>
                     <td>{naira(b.amount)}</td>
                     <td>
-                      {b.paid ? <span className="pill pill-on">Paid</span> : <span className="pill pill-off">Unpaid</span>}
+                      {b.paid ? (
+                        <span className="pill pill-on">Paid</span>
+                      ) : b.paidAmount > 0 ? (
+                        <span className="pill pill-wait">
+                          {naira(b.paidAmount)} of {naira(b.amount)} paid
+                        </span>
+                      ) : (
+                        <span className="pill pill-off">Unpaid</span>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -123,7 +180,7 @@ export default function StudentFees() {
                 type="button"
                 className="btn btn-primary"
                 disabled={act.busy || picked.length === 0}
-                onClick={() => pay(picked)}
+                onClick={() => pay(chosenItems())}
               >
                 {act.busy ? "Opening payment…" : `Pay ${naira(chosenTotal)} selected`}
               </button>
@@ -131,7 +188,7 @@ export default function StudentFees() {
                 type="button"
                 className="btn btn-outline"
                 disabled={act.busy}
-                onClick={() => pay(unpaid.map((b) => b.id))}
+                onClick={() => pay(unpaid.map((b) => ({ id: b.id, amount: b.outstanding })))}
               >
                 Pay all {naira(data.owed)}
               </button>

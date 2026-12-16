@@ -752,6 +752,14 @@ p { margin: 0; text-wrap: pretty; }
 .field textarea[readonly] { background: var(--blue-wash); color: var(--muted); cursor: default; }
 .field .password-toggle { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 600; cursor: pointer; justify-self: start; }
 .field .password-toggle input { width: 1.15rem; height: 1.15rem; padding: 0; margin: 0; accent-color: var(--crest-blue); cursor: pointer; }
+.fee-part { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }
+.fee-part label { font-size: 0.9375rem; font-weight: 700; }
+.fee-part input {
+  width: 8.5rem; font: 600 1rem var(--body); padding: 0.4rem 0.6rem;
+  border: 2px solid var(--line); border-radius: 0.5rem; background: var(--paper);
+}
+.fee-part input:focus { outline: none; border-color: var(--crest-blue); box-shadow: 0 0 0 3px var(--gold); }
+.fee-part .hint { flex-basis: 100%; }
 .form-status { font-weight: 600; padding: 0.875rem 1rem; border-radius: 0.75rem; }
 .form-status[data-state="success"] { background: #e3f6e8; color: #145a2c; }
 .form-status[data-state="error"] { background: #fde8e1; color: #8a2b0a; }

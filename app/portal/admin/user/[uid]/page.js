@@ -13,7 +13,7 @@ import PassportEditor from "@/components/portal/PassportEditor";
 import AssessmentFields from "@/components/portal/AssessmentFields";
 import ResultAudit from "@/components/portal/ResultAudit";
 import { assessmentValue, hasAssessment } from "@/lib/assessment";
-import { CLASSES, GRADUATED, MAX_SCORES, caOf, classroomLabel, assignableSessions, previousClass } from "@/lib/academic";
+import { CLASSES, GRADUATED, MAX_SCORES, TERMS, caOf, classroomLabel, assignableSessions, currentSession, previousClass } from "@/lib/academic";
 import ClassroomPicker from "@/components/portal/ClassroomPicker";
 import { site } from "@/lib/site";
 
@@ -276,6 +276,10 @@ export default function AdminUser({ params }) {
                               <td>
                                 {b.paid ? (
                                   <span className="pill pill-on">Paid</span>
+                                ) : b.paidAmount > 0 ? (
+                                  <span className="pill pill-wait">
+                                    Part paid · ₦{b.paidAmount.toLocaleString()} of ₦{b.amount.toLocaleString()}
+                                  </span>
                                 ) : (
                                   <span className="pill pill-off">Unpaid</span>
                                 )}
@@ -287,7 +291,7 @@ export default function AdminUser({ params }) {
                     </div>
                     <p className="field-note">
                       {user.fees.some((b) => !b.paid)
-                        ? <>Outstanding: <strong>₦{user.fees.filter((b) => !b.paid).reduce((n, b) => n + b.amount, 0).toLocaleString()}</strong>. Results stay locked until this is paid.</>
+                        ? <>Outstanding: <strong>₦{user.fees.filter((b) => !b.paid).reduce((n, b) => n + (b.outstanding ?? b.amount), 0).toLocaleString()}</strong>. Results stay locked until this is paid.</>
                         : "All fees are paid."}
                     </p>
                   </>
@@ -299,24 +303,12 @@ export default function AdminUser({ params }) {
               <section className="panel">
                 <h2>Results</h2>
                 <p className="field-note">
-                  Staff can only enter results for the current session. Use Correct to fix a
-                  result from any session. The Head Teacher&rsquo;s remark is written here, and
-                  the signature is set in Settings.
+                  Staff can only enter results for the current session. Choose a session and
+                  term, then use Correct to fix that result or write the Head Teacher&rsquo;s
+                  remark. The signature is set in Settings.
                 </p>
                 {user.results?.length ? (
-                  user.results.map((r) => (
-                    <ResultBlock
-                      key={`${r.session}-${r.term}`}
-                      uid={uid}
-                      result={r}
-                      name={user.student?.bio?.fullName}
-                      email={user.email}
-                      signature={user.headSignature}
-                      passport={user.passport}
-                      classFallback={user.placement?.class}
-                      onSaved={load}
-                    />
-                  ))
+                  <AdminResults user={user} uid={uid} onSaved={load} />
                 ) : (
                   <p className="muted">No results recorded yet.</p>
                 )}
@@ -438,6 +430,54 @@ function DeletePanel({ user, uid }) {
         </form>
       )}
     </section>
+  );
+}
+
+// Pick the session and term first, then see that one result: an admin
+// correcting an old result should not have to scroll past every other term.
+function AdminResults({ user, uid, onSaved }) {
+  const results = user.results || [];
+  const [session, setSession] = useState(results[0]?.session || currentSession());
+  const [term, setTerm] = useState(results[0]?.term || "1st");
+
+  const sessions = [...new Set([currentSession(), ...results.map((r) => r.session)])];
+  const shown = results.find((r) => r.session === session && r.term === term);
+
+  return (
+    <>
+      <div className="form-row portal-termpick">
+        <div className="field">
+          <label htmlFor="result-session">Session</label>
+          <select id="result-session" value={session} onChange={(e) => setSession(e.target.value)}>
+            {sessions.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="result-term">Term</label>
+          <select id="result-term" value={term} onChange={(e) => setTerm(e.target.value)}>
+            {TERMS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+          </select>
+        </div>
+      </div>
+
+      {shown ? (
+        <ResultBlock
+          key={`${shown.session}-${shown.term}`}
+          uid={uid}
+          result={shown}
+          name={user.student?.bio?.fullName}
+          email={user.email}
+          signature={user.headSignature}
+          passport={user.passport}
+          classFallback={user.placement?.class}
+          onSaved={onSaved}
+        />
+      ) : (
+        <Notice>
+          No result has been recorded for {TERMS.find((t) => t.id === term)?.label}, {session} yet.
+        </Notice>
+      )}
+    </>
   );
 }
 

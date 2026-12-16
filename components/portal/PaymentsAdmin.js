@@ -148,7 +148,15 @@ export default function PaymentsAdmin() {
                         <td>{b.class}</td>
                         <td>{naira(b.amount)}</td>
                         <td>
-                          {b.paid ? <span className="pill pill-on">Paid</span> : <span className="pill pill-off">Unpaid</span>}
+                          {b.paid ? (
+                            <span className="pill pill-on">Paid</span>
+                          ) : b.paidAmount > 0 ? (
+                            <span className="pill pill-wait">
+                              {naira(b.paidAmount)} of {naira(b.amount)} paid
+                            </span>
+                          ) : (
+                            <span className="pill pill-off">Unpaid</span>
+                          )}
                         </td>
                         <td>
                           <button
