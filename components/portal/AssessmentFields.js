@@ -36,7 +36,7 @@ function RatingList({ title, items, values, onRate }) {
   );
 }
 
-export default function AssessmentFields({ value, onChange }) {
+export default function AssessmentFields({ value, onChange, canHeadRemark = false }) {
   const a = assessmentValue(value);
   const set = (patch) => onChange({ ...a, ...patch });
   const setRating = (group, id, raw) =>
@@ -81,16 +81,21 @@ export default function AssessmentFields({ value, onChange }) {
             onChange={(e) => set({ classTeacherComment: e.target.value })}
           />
         </div>
-        <div className="field">
-          <label htmlFor="assess-head-comment">Head Teacher&rsquo;s Comments</label>
-          <textarea
-            id="assess-head-comment"
-            rows={3}
-            maxLength={600}
-            value={a.headTeacherComment}
-            onChange={(e) => set({ headTeacherComment: e.target.value })}
-          />
-        </div>
+        {canHeadRemark && (
+          <div className="field">
+            <label htmlFor="assess-head-comment">Head Teacher&rsquo;s Comments</label>
+            <textarea
+              id="assess-head-comment"
+              rows={3}
+              maxLength={600}
+              value={a.headTeacherComment}
+              onChange={(e) => set({ headTeacherComment: e.target.value })}
+            />
+            <span className="hint">
+              Your signature from Settings is attached automatically.
+            </span>
+          </div>
+        )}
       </div>
 
       <div className="form-row">
@@ -104,27 +109,6 @@ export default function AssessmentFields({ value, onChange }) {
             maxLength={200}
             value={a.classTeacherSign}
             onChange={(e) => set({ classTeacherSign: e.target.value })}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="assess-head-sign">
-            Head Teacher&rsquo;s Sign. <span className="hint">(typed name)</span>
-          </label>
-          <input
-            id="assess-head-sign"
-            type="text"
-            maxLength={200}
-            value={a.headTeacherSign}
-            onChange={(e) => set({ headTeacherSign: e.target.value })}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="assess-date">Date</label>
-          <input
-            id="assess-date"
-            type="date"
-            value={a.date || ""}
-            onChange={(e) => set({ date: e.target.value })}
           />
         </div>
       </div>

@@ -1146,6 +1146,20 @@ p { margin: 0; text-wrap: pretty; }
 .assessment-sign img { max-width: 10rem; max-height: 3rem; object-fit: contain; }
 .assessment-sign .sign-line { border-bottom: 1px solid var(--muted); min-width: 10rem; min-height: 1.2rem; }
 .assessment-sign em { color: var(--muted); font-style: normal; font-size: var(--t-sm); }
+
+/* Small phones: stack tight rows instead of squeezing them. */
+@media (max-width: 480px) {
+  .assessment-row { flex-wrap: wrap; }
+  .assessment-row select { width: 100%; }
+  .result-head { flex-wrap: wrap; }
+  .details { grid-template-columns: 1fr; gap: 0.15rem; }
+  .details dt { margin-top: 0.6rem; }
+  .details dd { overflow-wrap: anywhere; }
+  .portal-termpick { max-width: none; }
+  .inline-form .field { min-width: 0; }
+  .portal-head { align-items: flex-start; }
+  .form, .panel { padding-inline: 1rem; }
+}
 .result-key { font-size: var(--t-sm); }
 .result-by { font-size: var(--t-sm); margin-top: 0.5rem; }
 

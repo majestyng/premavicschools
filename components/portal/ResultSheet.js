@@ -163,7 +163,12 @@ export default function ResultSheet({
       </p>
 
       {result?.assessment && (hasAssessment(result.class) || !result.class) && (
-        <AssessmentSummary assessment={result.assessment} />
+        <AssessmentSummary
+          assessment={result.assessment}
+          headSignature={signature}
+          uploadedAt={result.uploadedAt}
+          updatedAt={result.updatedAt}
+        />
       )}
     </article>
   );
@@ -202,7 +207,12 @@ function Sign({ label, value }) {
   );
 }
 
-function AssessmentSummary({ assessment: a }) {
+function AssessmentSummary({ assessment: a, headSignature, uploadedAt, updatedAt }) {
+  const at = updatedAt || uploadedAt;
+  const label = uploadedAt && updatedAt && updatedAt !== uploadedAt ? "Result updated" : "Result uploaded";
+  const stamp = at
+    ? new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })
+    : "";
   return (
     <section className="assessment-summary">
       <h4>Affective Traits &amp; Psychomotor Skills</h4>
@@ -237,12 +247,14 @@ function AssessmentSummary({ assessment: a }) {
 
       <div className="assessment-signs">
         <Sign label="Class Teacher's Sign." value={a.classTeacherSign} />
-        <Sign label="Head Teacher's Sign." value={a.headTeacherSign} />
-        {a.date && (
+        {a.headTeacherComment && (
+          <Sign label="Head Teacher's Sign." value={headSignature || a.headTeacherSign} />
+        )}
+        {at && (
           <div className="assessment-sign">
-            <span>{a.date}</span>
+            <span>{stamp}</span>
             <span className="sign-line" aria-hidden="true" />
-            <em>Date</em>
+            <em>{label}</em>
           </div>
         )}
       </div>

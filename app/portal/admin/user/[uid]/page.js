@@ -575,7 +575,9 @@ function ResultBlock({ uid, result, name, email, signature, passport, onSaved, c
           onChange={(e) => setHeadRemark(e.target.value)}
         />
       </div>
-      {behavioural && <AssessmentFields value={assessment} onChange={setAssessment} />}
+      {behavioural && (
+        <AssessmentFields value={assessment} onChange={setAssessment} canHeadRemark />
+      )}
       {act.error && <p className="form-status" data-state="error" role="alert">{act.error}</p>}
       <div className="panel-actions">
         <button type="submit" className="btn btn-primary btn-sm" disabled={act.busy}>
