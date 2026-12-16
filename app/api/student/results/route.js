@@ -1,8 +1,8 @@
 // POST /api/student/results  { session, term, pin }
 // Returns one term's result, only with a valid PIN for THAT session, and only
 // once every outstanding school or other fee has been paid. Graduated alumni
-// are exempt from both: they only read their archive. Acts for the child named
-// in X-Student-Id, or the account's own student.
+// still need a PIN (one per session) but are exempt from the fee lock. Acts for
+// the child named in X-Student-Id, or the account's own student.
 
 import { route, body, ok, callerWithRole, studentFor, ApiError } from "@/lib/server/api";
 import { read } from "@/lib/server/firebase-admin";
@@ -21,13 +21,13 @@ export const POST = route(async (request) => {
   const term = checkTerm(data.term);
 
   const student = (await read(`students/${sid}`)) || {};
-  // Completed alumni read their archive freely: no PIN to buy and no fees to
-  // clear. Active pupils still need both.
+  // A result-checker PIN is needed by everyone, including graduated alumni:
+  // a PIN only works for the session it was bought in, so a new session needs
+  // a new PIN. Graduates are exempt from the school-fee lock only.
+  await assertPin(sid, session, data.pin);
+
   const alumni = placement(student).class === GRADUATED;
-
   if (!alumni) {
-    await assertPin(sid, session, data.pin);
-
     const { owed, bills } = await billsForStudent(sid);
     if (owed > 0) {
       const unpaid = bills.filter((b) => !b.paid).map((b) => b.name).join(", ");

@@ -54,7 +54,7 @@ export default function StudentDashboard() {
   const child = isSelf || !activeId ? null : me.children?.find((c) => c.id === activeId);
   const campus = site.campuses.find((c) => c.id === (isSelf ? me.placement?.campus : child?.campus));
   const shownClass = isSelf ? me.placement?.class : child?.class;
-  // Completed alumni only read their old results: no fees or PIN prompts.
+  // Completed alumni have no school fees, but still need a result-checker PIN.
   const alumni = shownClass === GRADUATED;
 
   function choose(id) {
@@ -89,7 +89,7 @@ export default function StudentDashboard() {
           <div key={activeId} className="portal-stack">
             <ChildDetails me={me} isSelf={isSelf} child={child} shownClass={shownClass} campus={campus} />
             {!alumni && <StudentFees />}
-            {!alumni && <Pin me={me} />}
+            <Pin me={me} />
             <CheckResult me={me} alumni={alumni} />
           </div>
         ) : (
@@ -250,27 +250,27 @@ function CheckResult({ me, alumni = false }) {
             {TERMS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
           </select>
         </div>
-        {!alumni && (
-          <div className="field">
-            <label htmlFor="pin">Result-checker PIN</label>
-            <input
-              id="pin"
-              name="pin"
-              type="text"
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder="10 digits"
-              required
-            />
-          </div>
-        )}
+        <div className="field">
+          <label htmlFor="pin">Result-checker PIN</label>
+          <input
+            id="pin"
+            name="pin"
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="10 digits"
+            required
+          />
+        </div>
         <button type="submit" className="btn btn-primary" disabled={act.busy}>
           {act.busy ? "Checking…" : "Check result"}
         </button>
       </form>
       {alumni && (
         <p className="field-note">
-          As a graduate, your archived results are open to you without a PIN or fees.
+          As a graduate you pay no school fees, but a result-checker PIN is still
+          needed for the session you are checking: a PIN only works for the session it
+          was bought in.
         </p>
       )}
       <Notice kind="error">{act.error}</Notice>
