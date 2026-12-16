@@ -11,9 +11,9 @@ import { usePortal, PortalShell, PortalMessage, Loading, Notice, useAction } fro
 import PasswordForm from "@/components/portal/PasswordForm";
 import RankingView from "@/components/portal/RankingView";
 import ChildRequests from "@/components/portal/ChildRequests";
-import ActivityLog from "@/components/portal/ActivityLog";
 import PassportEditor from "@/components/portal/PassportEditor";
 import AssessmentFields from "@/components/portal/AssessmentFields";
+import ResultAudit from "@/components/portal/ResultAudit";
 import { assessmentValue, emptyAssessment, hasAssessment } from "@/lib/assessment";
 import { TERMS, MAX_SCORES, classroomLabel, caOf, scoreTotal, gradeFor } from "@/lib/academic";
 import { site } from "@/lib/site";
@@ -43,9 +43,6 @@ export default function StaffDashboard() {
           <div className="panel">
             <ChildRequests />
           </div>
-          <div className="panel">
-            <ActivityLog />
-          </div>
           <div className="panel portal-narrow">
             <PasswordForm me={me} onChanged={refresh} />
           </div>
@@ -59,7 +56,6 @@ export default function StaffDashboard() {
     { id: "results", label: "Upload results" },
     { id: "ranking", label: "Ranking" },
     { id: "requests", label: "Child requests" },
-    { id: "activity", label: "Activity logs" },
     { id: "account", label: "My password" },
   ];
 
@@ -86,7 +82,7 @@ export default function StaffDashboard() {
         </div>
       ) : (
         <>
-          {tab !== "requests" && tab !== "activity" && (
+          {tab !== "requests" && (
             <div className="portal-filters" style={{ marginBottom: "1.5rem" }}>
               <div className="field">
                 <label htmlFor="staff-classroom">Classroom</label>
@@ -121,7 +117,6 @@ export default function StaffDashboard() {
           {tab === "results" && <Results term={term} classroom={classroom} />}
           {tab === "ranking" && <RankingView classroom={classroom} session={me.session} term={term} />}
           {tab === "requests" && <ChildRequests />}
-          {tab === "activity" && <ActivityLog />}
         </>
       )}
     </PortalShell>
@@ -220,7 +215,7 @@ function Results({ term, classroom }) {
   }
 
   // The behavioural section is only sent for Nursery 1 to Year 6.
-  const behavioural = hasAssessment(sheet?.student?.class);
+  const behavioural = hasAssessment(sheet?.student?.class || sheet?.result?.class);
   const payload = () => ({
     term,
     student: chosen,
@@ -271,6 +266,7 @@ function Results({ term, classroom }) {
       {sheet && (
         <form className="form" onSubmit={save} noValidate>
           <h2>{sheet.student.name || sheet.student.email} &middot; {term} term</h2>
+          {sheet.result && <ResultAudit result={sheet.result} />}
 
           {sheet.subjects.length === 0 ? (
             <Notice kind="warn">

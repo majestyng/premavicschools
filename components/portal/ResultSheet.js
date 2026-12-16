@@ -162,7 +162,7 @@ export default function ResultSheet({
         A 70–100 Excellent · B 60–69 Very good · C 50–59 Good · D 45–49 Fair · E 40–44 Pass · F 0–39
       </p>
 
-      {result?.assessment && hasAssessment(result.class) && (
+      {result?.assessment && (hasAssessment(result.class) || !result.class) && (
         <AssessmentSummary assessment={result.assessment} />
       )}
     </article>

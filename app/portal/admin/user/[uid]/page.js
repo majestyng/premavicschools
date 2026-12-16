@@ -11,6 +11,7 @@ import { usePortal, PortalShell, PortalMessage, Loading, Notice, useAction } fro
 import ResultSheet from "@/components/portal/ResultSheet";
 import PassportEditor from "@/components/portal/PassportEditor";
 import AssessmentFields from "@/components/portal/AssessmentFields";
+import ResultAudit from "@/components/portal/ResultAudit";
 import { assessmentValue, hasAssessment } from "@/lib/assessment";
 import { CLASSES, GRADUATED, MAX_SCORES, caOf, classroomLabel, assignableSessions, previousClass } from "@/lib/academic";
 import ClassroomPicker from "@/components/portal/ClassroomPicker";
@@ -312,6 +313,7 @@ export default function AdminUser({ params }) {
                       email={user.email}
                       signature={user.headSignature}
                       passport={user.passport}
+                      classFallback={user.placement?.class}
                       onSaved={load}
                     />
                   ))
@@ -439,7 +441,7 @@ function DeletePanel({ user, uid }) {
   );
 }
 
-function ResultBlock({ uid, result, name, email, signature, passport, onSaved }) {
+function ResultBlock({ uid, result, name, email, signature, passport, onSaved, classFallback }) {
   const [editing, setEditing] = useState(false);
   const entries = Object.entries(result.subjects || {})
     .map(([id, s]) => ({ id, ...s, ca: caOf(s) ?? "" }))
@@ -449,7 +451,8 @@ function ResultBlock({ uid, result, name, email, signature, passport, onSaved })
   const [headRemark, setHeadRemark] = useState(result.headRemark || "");
   const [assessment, setAssessment] = useState(assessmentValue(result.assessment));
   const act = useAction();
-  const behavioural = hasAssessment(result.class);
+  // Old results may not carry a class; fall back to where the pupil is now.
+  const behavioural = hasAssessment(result.class || classFallback);
 
   function begin() {
     setRows(entries);
@@ -492,10 +495,7 @@ function ResultBlock({ uid, result, name, email, signature, passport, onSaved })
     return (
       <div>
         <ResultSheet session={result.session} term={result.term} name={name} email={email} result={result} signature={signature} passport={passport} downloadable />
-        <p className="muted result-by">
-          Last saved by {result.updatedBy || "—"}
-          {result.updatedAt ? `, ${new Date(result.updatedAt).toLocaleString("en-GB")}` : ""}
-        </p>
+        <ResultAudit result={result} />
         <div className="panel-actions">
           <button type="button" className="btn btn-outline btn-sm" onClick={begin}>Correct this result</button>
         </div>
