@@ -21,7 +21,7 @@ import { site } from "@/lib/site";
 export default function StaffDashboard() {
   const { me, loading, error, refresh } = usePortal("staff");
   const [term, setTerm] = useState(TERMS[0].id);
-  const [tab, setTab] = useState("subjects");
+  const [tab, setTab] = useState("students");
   const [classroomChoice, setClassroomChoice] = useState("");
 
   const classrooms = me?.classrooms?.length ? me.classrooms : me?.classroom ? [me.classroom] : [];
@@ -52,6 +52,7 @@ export default function StaffDashboard() {
   }
 
   const tabs = [
+    { id: "students", label: "Students" },
     { id: "subjects", label: "Subjects" },
     { id: "results", label: "Upload results" },
     { id: "ranking", label: "Ranking" },
@@ -84,23 +85,25 @@ export default function StaffDashboard() {
         <>
           {tab !== "requests" && (
             <div className="portal-filters" style={{ marginBottom: "1.5rem" }}>
-              <div className="field">
-                <label htmlFor="staff-classroom">Classroom</label>
-                <select
-                  id="staff-classroom"
-                  value={classroom}
-                  onChange={(e) => setClassroomChoice(e.target.value)}
-                >
-                  {classrooms.map((room) => (
-                    <option key={room} value={room}>
-                      {classroomLabel(room, site.campuses)}
-                    </option>
-                  ))}
-                </select>
-                {classrooms.length > 1 && (
-                  <span className="field-note">You teach {classrooms.length} classrooms.</span>
-                )}
-              </div>
+              {tab !== "students" && (
+                <div className="field">
+                  <label htmlFor="staff-classroom">Classroom</label>
+                  <select
+                    id="staff-classroom"
+                    value={classroom}
+                    onChange={(e) => setClassroomChoice(e.target.value)}
+                  >
+                    {classrooms.map((room) => (
+                      <option key={room} value={room}>
+                        {classroomLabel(room, site.campuses)}
+                      </option>
+                    ))}
+                  </select>
+                  {classrooms.length > 1 && (
+                    <span className="field-note">You teach {classrooms.length} classrooms.</span>
+                  )}
+                </div>
+              )}
               <div className="field">
                 <label htmlFor="term">Term</label>
                 <select id="term" value={term} onChange={(e) => setTerm(e.target.value)}>
@@ -113,6 +116,7 @@ export default function StaffDashboard() {
             </div>
           )}
 
+          {tab === "students" && <StaffStudents term={term} />}
           {tab === "subjects" && <Subjects term={term} classroom={classroom} />}
           {tab === "results" && <Results term={term} classroom={classroom} />}
           {tab === "ranking" && <RankingView classroom={classroom} session={me.session} term={term} />}
@@ -120,6 +124,92 @@ export default function StaffDashboard() {
         </>
       )}
     </PortalShell>
+  );
+}
+
+// --- Students ---------------------------------------------------------------
+// Every pupil in every classroom assigned to me, grouped by classroom. Open a
+// pupil to add their passport photograph or upload their result.
+
+function StaffStudents({ term }) {
+  const [data, setData] = useState(null);
+  const [open, setOpen] = useState(null);
+  const act = useAction();
+
+  useEffect(() => {
+    api("/api/staff/students", { method: "GET" })
+      .then((d) => setData(d))
+      .catch((e) => act.setError(e.message));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (act.error) return <Notice kind="error">{act.error}</Notice>;
+  if (!data) return <Loading what="Loading your pupils" />;
+
+  const groups = [];
+  for (const s of data.students) {
+    let g = groups.find((x) => x.classroom === s.classroom);
+    if (!g) groups.push((g = { classroom: s.classroom, students: [] }));
+    g.students.push(s);
+  }
+
+  return (
+    <>
+      <p className="field-note">
+        Every pupil in {data.classrooms.length > 1 ? "your classrooms" : "your classroom"}.
+        Open a pupil to add their passport photograph or upload results.
+      </p>
+      {!groups.length ? (
+        <Notice>No pupils in your classrooms yet.</Notice>
+      ) : (
+        groups.map((g) => (
+          <section className="panel" key={g.classroom}>
+            <h2>{classroomLabel(g.classroom, site.campuses)}</h2>
+            <p className="portal-count">
+              {g.students.length} {g.students.length === 1 ? "pupil" : "pupils"}
+            </p>
+            <div className="table-scroll">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Class</th>
+                    <th><span className="sr-only">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {g.students.map((s) => (
+                    <tr key={s.uid}>
+                      <td>{s.name || <span className="muted">Not set</span>}</td>
+                      <td className="cell-email">{s.email}</td>
+                      <td>{s.class || <span className="muted">–</span>}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          onClick={() => setOpen((cur) => (cur === s.uid ? null : s.uid))}
+                        >
+                          {open === s.uid ? "Close" : "Open"}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {open && g.students.some((s) => s.uid === open) && (
+              <ResultEntry
+                key={`${open}-${term}`}
+                term={term}
+                studentUid={open}
+                onClose={() => setOpen(null)}
+              />
+            )}
+          </section>
+        ))
+      )}
+    </>
   );
 }
 
@@ -164,72 +254,22 @@ function Subjects({ term, classroom }) {
 function Results({ term, classroom }) {
   const [students, setStudents] = useState(null);
   const [chosen, setChosen] = useState("");
-  const [sheet, setSheet] = useState(null);
-  const [scores, setScores] = useState({});
-  const [comment, setComment] = useState("");
-  const [assessment, setAssessment] = useState(emptyAssessment());
   const act = useAction();
 
   useEffect(() => {
     if (!classroom) return;
     setStudents(null);
     setChosen("");
-    setSheet(null);
     api(`/api/staff/students?classroom=${encodeURIComponent(classroom)}`, { method: "GET" })
       .then((d) => setStudents(d.students))
       .catch((e) => act.setError(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [classroom]);
 
-  // Load one pupil's sheet whenever the pupil or term changes.
-  useEffect(() => {
-    if (!chosen) {
-      setSheet(null);
-      return;
-    }
-    setSheet(null);
-    act.setMessage("");
-    api(`/api/staff/results?term=${term}&student=${chosen}`, { method: "GET" })
-      .then((d) => {
-        setSheet(d);
-        const initial = {};
-        for (const s of d.subjects) {
-          const saved = d.result?.subjects?.[s.id];
-          initial[s.id] = {
-            ca: caOf(saved) ?? "",
-            exam: saved?.exam ?? "",
-          };
-        }
-        setScores(initial);
-        setComment(d.result?.comment || "");
-        setAssessment(assessmentValue(d.result?.assessment));
-      })
-      .catch((e) => act.setError(e.message));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chosen, term]);
-
   if (!students) return <Loading what="Loading your pupils" />;
 
   if (!students.length) {
     return <Notice kind="warn">There are no pupils in this classroom yet.</Notice>;
-  }
-
-  // The behavioural section is only sent for Nursery 1 to Year 6.
-  const behavioural = hasAssessment(sheet?.student?.class || sheet?.result?.class);
-  const payload = () => ({
-    term,
-    student: chosen,
-    scores,
-    comment,
-    ...(behavioural ? { assessment } : {}),
-  });
-
-  async function save(e) {
-    e.preventDefault();
-    await act.run(
-      () => api("/api/staff/results", { method: "PUT", body: payload() }),
-      "Result saved."
-    );
   }
 
   const index = students.findIndex((s) => s.uid === chosen);
@@ -254,16 +294,74 @@ function Results({ term, classroom }) {
       {act.error && <Notice kind="error">{act.error}</Notice>}
 
       {chosen && (
-        <PassportEditor
-          key={chosen}
-          studentId={chosen}
-          name={students.find((s) => s.uid === chosen)?.name}
+        <ResultEntry
+          key={`${chosen}-${term}`}
+          term={term}
+          studentUid={chosen}
+          nextUid={next?.uid || null}
+          onNext={() => setChosen(next.uid)}
         />
       )}
+    </>
+  );
+}
 
-      {chosen && !sheet && <Loading what="Loading result" />}
+// One pupil's result: their passport, subject scores, class teacher's comment
+// and the behavioural ratings.
+function ResultEntry({ term, studentUid, nextUid = null, onNext, onClose }) {
+  const [sheet, setSheet] = useState(null);
+  const [scores, setScores] = useState({});
+  const [comment, setComment] = useState("");
+  const [assessment, setAssessment] = useState(emptyAssessment());
+  const act = useAction();
 
-      {sheet && (
+  useEffect(() => {
+    setSheet(null);
+    act.setMessage("");
+    api(`/api/staff/results?term=${term}&student=${studentUid}`, { method: "GET" })
+      .then((d) => {
+        setSheet(d);
+        const initial = {};
+        for (const s of d.subjects) {
+          const saved = d.result?.subjects?.[s.id];
+          initial[s.id] = {
+            ca: caOf(saved) ?? "",
+            exam: saved?.exam ?? "",
+          };
+        }
+        setScores(initial);
+        setComment(d.result?.comment || "");
+        setAssessment(assessmentValue(d.result?.assessment));
+      })
+      .catch((e) => act.setError(e.message));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [term, studentUid]);
+
+  // The behavioural section is only sent for Nursery 1 to Year 6.
+  const behavioural = hasAssessment(sheet?.student?.class || sheet?.result?.class);
+  const payload = () => ({
+    term,
+    student: studentUid,
+    scores,
+    comment,
+    ...(behavioural ? { assessment } : {}),
+  });
+
+  async function save(e) {
+    e.preventDefault();
+    await act.run(
+      () => api("/api/staff/results", { method: "PUT", body: payload() }),
+      "Result saved."
+    );
+  }
+
+  return (
+    <>
+      <PassportEditor key={studentUid} studentId={studentUid} name={sheet?.student?.name} />
+
+      {!sheet ? (
+        <Loading what="Loading result" />
+      ) : (
         <form className="form" onSubmit={save} noValidate>
           <h2>{sheet.student.name || sheet.student.email} &middot; {term} term</h2>
           {sheet.result && <ResultAudit result={sheet.result} />}
@@ -309,8 +407,8 @@ function Results({ term, classroom }) {
                               />
                             </td>
                           ))}
-                          <td><strong>{filled ? total : "—"}</strong></td>
-                          <td>{filled ? gradeFor(total).grade : "—"}</td>
+                          <td><strong>{filled ? total : "–"}</strong></td>
+                          <td>{filled ? gradeFor(total).grade : "–"}</td>
                         </tr>
                       );
                     })}
@@ -319,9 +417,11 @@ function Results({ term, classroom }) {
               </div>
 
               <div className="field">
-                <label htmlFor="comment">Teacher&rsquo;s comment <span className="hint">(optional)</span></label>
+                <label htmlFor={`comment-${studentUid}`}>
+                  Class Teacher&rsquo;s Comments <span className="hint">(optional)</span>
+                </label>
                 <textarea
-                  id="comment"
+                  id={`comment-${studentUid}`}
                   rows={3}
                   maxLength={600}
                   value={comment}
@@ -333,13 +433,14 @@ function Results({ term, classroom }) {
                 <AssessmentFields value={assessment} onChange={setAssessment} />
               )}
 
+              {act.error && <Notice kind="error">{act.error}</Notice>}
               {act.message && <p className="form-status" data-state="success" role="status">{act.message}</p>}
 
               <div className="panel-actions">
                 <button type="submit" className="btn btn-primary" disabled={act.busy}>
                   {act.busy ? "Saving…" : sheet.result ? "Update result" : "Save result"}
                 </button>
-                {next && (
+                {nextUid && (
                   <button
                     type="button"
                     className="btn btn-outline"
@@ -349,10 +450,15 @@ function Results({ term, classroom }) {
                         () => api("/api/staff/results", { method: "PUT", body: payload() }),
                         "Result saved."
                       );
-                      if (out) setChosen(next.uid);
+                      if (out) onNext?.();
                     }}
                   >
                     Save and next pupil
+                  </button>
+                )}
+                {onClose && (
+                  <button type="button" className="btn btn-ghost" onClick={onClose}>
+                    Close
                   </button>
                 )}
               </div>

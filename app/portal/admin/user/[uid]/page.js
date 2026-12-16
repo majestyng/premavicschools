@@ -556,7 +556,7 @@ function ResultBlock({ uid, result, name, email, signature, passport, onSaved, c
         Add a subject
       </button>
       <div className="field">
-        <label htmlFor={`comment-${result.session}-${result.term}`}>Teacher&rsquo;s comment</label>
+        <label htmlFor={`comment-${result.session}-${result.term}`}>Class Teacher&rsquo;s Comments</label>
         <textarea
           id={`comment-${result.session}-${result.term}`}
           rows={3}

@@ -38,6 +38,9 @@ export default function ResultSheet({
   const grand = scored.reduce((sum, s) => sum + scoreTotal(s), 0);
   const average = scored.length ? grand / scored.length : 0;
   const campus = site.campuses.find((c) => c.id === result?.campus);
+  // The Head Teacher's comment lives on the assessment, with the old remark
+  // kept as a fallback for results recorded before it.
+  const headComment = result?.assessment?.headTeacherComment || result?.headRemark || "";
 
   // The PDF library is only fetched when it is actually wanted, so it never
   // slows down loading the portal.
@@ -137,14 +140,14 @@ export default function ResultSheet({
 
       {result?.comment && (
         <p className="result-comment">
-          <strong>Teacher&rsquo;s comment:</strong> {result.comment}
+          <strong>Class Teacher&rsquo;s Comments:</strong> {result.comment}
         </p>
       )}
 
       <div className="result-signoff">
-        {result?.headRemark && (
+        {headComment && (
           <p className="result-comment">
-            <strong>Head Teacher&rsquo;s remark:</strong> {result.headRemark}
+            <strong>Head Teacher&rsquo;s Comments:</strong> {headComment}
           </p>
         )}
         <div className="result-signature">
@@ -229,21 +232,6 @@ function AssessmentSummary({ assessment: a, headSignature, uploadedAt, updatedAt
         <RatingColumn title="Affective traits" items={AFFECTIVE_TRAITS} values={a.affective} />
         <RatingColumn title="Psychomotor skills" items={PSYCHOMOTOR_SKILLS} values={a.psychomotor} />
       </div>
-
-      {(a.classTeacherComment || a.headTeacherComment) && (
-        <div className="assessment-cols">
-          {a.classTeacherComment && (
-            <p className="result-comment">
-              <strong>Class Teacher&rsquo;s comments:</strong> {a.classTeacherComment}
-            </p>
-          )}
-          {a.headTeacherComment && (
-            <p className="result-comment">
-              <strong>Head Teacher&rsquo;s comments:</strong> {a.headTeacherComment}
-            </p>
-          )}
-        </div>
-      )}
 
       <div className="assessment-signs">
         <Sign label="Class Teacher's Sign." value={a.classTeacherSign} />

@@ -3,6 +3,10 @@
 // Affective traits, psychomotor skills and remarks for a result. Shown only
 // for Nursery 1 to Year 6, in the staff result form and the admin correction
 // form. Ratings are whole numbers 1-5 (1 Very Poor ... 5 Excellent).
+//
+// The class teacher's comment is the result's own "Class Teacher's Comments"
+// field, so it is not repeated here. Only an administrator sees the Head
+// Teacher's comments, and their signature comes from Settings.
 
 import {
   AFFECTIVE_TRAITS,
@@ -70,33 +74,21 @@ export default function AssessmentFields({ value, onChange, canHeadRemark = fals
         />
       </div>
 
-      <div className="form-row">
+      {canHeadRemark && (
         <div className="field">
-          <label htmlFor="assess-class-comment">Class Teacher&rsquo;s Comments</label>
+          <label htmlFor="assess-head-comment">Head Teacher&rsquo;s Comments</label>
           <textarea
-            id="assess-class-comment"
+            id="assess-head-comment"
             rows={3}
             maxLength={600}
-            value={a.classTeacherComment}
-            onChange={(e) => set({ classTeacherComment: e.target.value })}
+            value={a.headTeacherComment}
+            onChange={(e) => set({ headTeacherComment: e.target.value })}
           />
+          <span className="hint">
+            Your signature from Settings is attached automatically.
+          </span>
         </div>
-        {canHeadRemark && (
-          <div className="field">
-            <label htmlFor="assess-head-comment">Head Teacher&rsquo;s Comments</label>
-            <textarea
-              id="assess-head-comment"
-              rows={3}
-              maxLength={600}
-              value={a.headTeacherComment}
-              onChange={(e) => set({ headTeacherComment: e.target.value })}
-            />
-            <span className="hint">
-              Your signature from Settings is attached automatically.
-            </span>
-          </div>
-        )}
-      </div>
+      )}
 
       <div className="form-row">
         <div className="field">

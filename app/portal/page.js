@@ -16,6 +16,7 @@ export default function SignIn() {
   const router = useRouter();
   const [state, setState] = useState("idle");
   const [error, setError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   // "checking" until Firebase says whether anyone is signed in. The page is
   // pre-rendered in this state too, so the form never flashes up for someone
   // who is about to be sent to their dashboard.
@@ -134,10 +135,19 @@ export default function SignIn() {
             <input
               id="password"
               name="password"
-              type="password"
+              type={showPassword ? "text" : "password"}
               autoComplete="current-password"
               required
             />
+            <label className="password-toggle" htmlFor="show-password">
+              <input
+                id="show-password"
+                type="checkbox"
+                checked={showPassword}
+                onChange={(e) => setShowPassword(e.target.checked)}
+              />
+              Show password
+            </label>
           </div>
 
           {error && <p className="form-status" data-state="error" role="alert">{error}</p>}
