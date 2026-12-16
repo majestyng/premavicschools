@@ -20,7 +20,7 @@ export const GET = route(async (request) => {
   const studentUid = params.get("student");
   if (!studentUid) throw new ApiError("Choose a pupil.", 400);
 
-  const { classroom, student } = await assertTeaches(me.uid, studentUid);
+  const { classroom, student, placement } = await assertTeaches(me.uid, studentUid);
   const session = currentSession();
   const result = await read(`results/${sessionKey(session)}/${term}/${studentUid}`);
 
@@ -28,7 +28,13 @@ export const GET = route(async (request) => {
     session,
     term,
     classroom,
-    student: { uid: studentUid, name: student.bio?.fullName || "", email: student.email },
+    student: {
+      uid: studentUid,
+      name: student.bio?.fullName || "",
+      email: student.email,
+      class: placement.class,
+      campus: placement.campus,
+    },
     subjects: await subjectsFor(session, term, classroom),
     result: result || null,
   });
@@ -52,8 +58,10 @@ export const PUT = route(async (request) => {
     subjects,
     scores: data.scores,
     comment: data.comment,
+    assessment: data.assessment,
     meta: { class: placement.class, campus: placement.campus, classroom },
     by: me.email,
+    actor: { email: me.email, name: me.profile?.name || "", role: "staff" },
   });
 
   return ok({ saved: true });

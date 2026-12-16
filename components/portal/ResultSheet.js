@@ -8,6 +8,14 @@
 
 import { useState } from "react";
 import { scoreTotal, gradeFor, caOf, isScored, MAX_SCORES } from "@/lib/academic";
+import {
+  AFFECTIVE_TRAITS,
+  PSYCHOMOTOR_SKILLS,
+  RATING_LABEL,
+  RATING_SCALE,
+  hasAssessment,
+  isSignatureImage,
+} from "@/lib/assessment";
 import { site } from "@/lib/site";
 
 export default function ResultSheet({
@@ -153,6 +161,91 @@ export default function ResultSheet({
       <p className="result-key muted">
         A 70–100 Excellent · B 60–69 Very good · C 50–59 Good · D 45–49 Fair · E 40–44 Pass · F 0–39
       </p>
+
+      {result?.assessment && hasAssessment(result.class) && (
+        <AssessmentSummary assessment={result.assessment} />
+      )}
     </article>
+  );
+}
+
+// --- Affective traits and psychomotor skills --------------------------------
+
+const rated = (v) => (v ? `${v} - ${RATING_LABEL[v] || ""}` : "–");
+
+function RatingColumn({ title, items, values }) {
+  return (
+    <div>
+      <h4>{title}</h4>
+      {items.map((item) => (
+        <div className="assessment-score" key={item.id}>
+          <span>{item.label}</span>
+          <strong>{rated(values?.[item.id])}</strong>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Sign({ label, value }) {
+  return (
+    <div className="assessment-sign">
+      {isSignatureImage(value) ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={value} alt={`${label} signature`} />
+      ) : (
+        <span>{value || "\u00A0"}</span>
+      )}
+      <span className="sign-line" aria-hidden="true" />
+      <em>{label}</em>
+    </div>
+  );
+}
+
+function AssessmentSummary({ assessment: a }) {
+  return (
+    <section className="assessment-summary">
+      <h4>Affective Traits &amp; Psychomotor Skills</h4>
+      <p className="muted">
+        Keys to rating:{" "}
+        {RATING_SCALE.map((r, i) => (
+          <span key={r.value}>
+            {i > 0 && " · "}
+            <strong>{r.value}</strong> {r.label}
+          </span>
+        ))}
+      </p>
+      <div className="assessment-cols">
+        <RatingColumn title="Affective traits" items={AFFECTIVE_TRAITS} values={a.affective} />
+        <RatingColumn title="Psychomotor skills" items={PSYCHOMOTOR_SKILLS} values={a.psychomotor} />
+      </div>
+
+      {(a.classTeacherComment || a.headTeacherComment) && (
+        <div className="assessment-cols">
+          {a.classTeacherComment && (
+            <p className="result-comment">
+              <strong>Class Teacher&rsquo;s comments:</strong> {a.classTeacherComment}
+            </p>
+          )}
+          {a.headTeacherComment && (
+            <p className="result-comment">
+              <strong>Head Teacher&rsquo;s comments:</strong> {a.headTeacherComment}
+            </p>
+          )}
+        </div>
+      )}
+
+      <div className="assessment-signs">
+        <Sign label="Class Teacher's Sign." value={a.classTeacherSign} />
+        <Sign label="Head Teacher's Sign." value={a.headTeacherSign} />
+        {a.date && (
+          <div className="assessment-sign">
+            <span>{a.date}</span>
+            <span className="sign-line" aria-hidden="true" />
+            <em>Date</em>
+          </div>
+        )}
+      </div>
+    </section>
   );
 }

@@ -60,7 +60,7 @@ export default function Programmes() {
           <nav className="crumbs" aria-label="Breadcrumb"><Link href="/">Home</Link> / <span aria-current="page">Programmes</span></nav>
           <h1>What your child learns, stage by stage</h1>
           <p>
-            Nine years of schooling in one place, from a two-year-old&rsquo;s first morning to a
+            Ten years of schooling in one place, from a two-year-old&rsquo;s first morning to a
             confident eleven-year-old leaving for secondary school.
           </p>
         </div>

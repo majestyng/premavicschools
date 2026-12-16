@@ -14,6 +14,7 @@ import RankingView from "@/components/portal/RankingView";
 import SignatureEditor from "@/components/portal/SignatureEditor";
 import ChildRequests from "@/components/portal/ChildRequests";
 import ClassroomPicker from "@/components/portal/ClassroomPicker";
+import ActivityLog from "@/components/portal/ActivityLog";
 import { CLASSES, GRADUATED, TERMS, classroomId, classroomLabel, sessionOptions, currentSession } from "@/lib/academic";
 import { site } from "@/lib/site";
 
@@ -22,6 +23,7 @@ const TABS = [
   { id: "classes", label: "Classes" },
   { id: "create", label: "Create account" },
   { id: "requests", label: "Child requests" },
+  { id: "activity", label: "Activity logs" },
   { id: "fees", label: "Fees" },
   { id: "payments", label: "Payments" },
   { id: "subjects", label: "Subjects" },
@@ -85,6 +87,7 @@ export default function AdminDashboard() {
       {tab === "classes" && <ClassesTab />}
       {tab === "create" && <CreateAccount onCreated={loadUsers} />}
       {tab === "requests" && <ChildRequests />}
+      {tab === "activity" && <ActivityLog />}
       {tab === "fees" && <FeesAdmin />}
       {tab === "payments" && <PaymentsAdmin />}
       {tab === "subjects" && <SubjectEditor />}
@@ -144,6 +147,10 @@ function People({ users, reload }) {
       </div>
 
       <p className="portal-count">{rows.length} {rows.length === 1 ? "account" : "accounts"}</p>
+
+      <p className="portal-back">
+        <button type="button" className="btn btn-ghost btn-sm" onClick={reload}>Refresh</button>
+      </p>
 
       {rows.length === 0 ? (
         <Notice>No matching accounts.</Notice>
@@ -206,9 +213,6 @@ function People({ users, reload }) {
           </table>
         </div>
       )}
-      <p className="portal-back">
-        <button type="button" className="btn btn-ghost btn-sm" onClick={reload}>Refresh</button>
-      </p>
     </>
   );
 }

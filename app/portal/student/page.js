@@ -11,7 +11,7 @@ import PasswordForm from "@/components/portal/PasswordForm";
 import StudentFees from "@/components/portal/StudentFees";
 import ChildrenPanel from "@/components/portal/ChildrenPanel";
 import PassportPhoto from "@/components/portal/PassportPhoto";
-import { TERMS, sessionOptions } from "@/lib/academic";
+import { TERMS, GRADUATED, sessionOptions } from "@/lib/academic";
 import { site } from "@/lib/site";
 
 // The child last being looked at, kept across the Paystack redirect so a
@@ -54,6 +54,8 @@ export default function StudentDashboard() {
   const child = isSelf || !activeId ? null : me.children?.find((c) => c.id === activeId);
   const campus = site.campuses.find((c) => c.id === (isSelf ? me.placement?.campus : child?.campus));
   const shownClass = isSelf ? me.placement?.class : child?.class;
+  // Completed alumni only read their old results: no fees or PIN prompts.
+  const alumni = shownClass === GRADUATED;
 
   function choose(id) {
     // Set the header before the sections below mount and start fetching.
@@ -86,9 +88,9 @@ export default function StudentDashboard() {
         {activeId ? (
           <div key={activeId} className="portal-stack">
             <ChildDetails me={me} isSelf={isSelf} child={child} shownClass={shownClass} campus={campus} />
-            <StudentFees />
-            <Pin me={me} />
-            <CheckResult me={me} />
+            {!alumni && <StudentFees />}
+            {!alumni && <Pin me={me} />}
+            <CheckResult me={me} alumni={alumni} />
           </div>
         ) : (
           <section className="panel">
@@ -218,7 +220,7 @@ function Pin({ me }) {
 
 // --- Check result -----------------------------------------------------------
 
-function CheckResult({ me }) {
+function CheckResult({ me, alumni = false }) {
   const [shown, setShown] = useState(null);
   const act = useAction();
   // The portal's first session is 2026/2027; nothing exists before it.
@@ -248,22 +250,29 @@ function CheckResult({ me }) {
             {TERMS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
           </select>
         </div>
-        <div className="field">
-          <label htmlFor="pin">Result-checker PIN</label>
-          <input
-            id="pin"
-            name="pin"
-            type="text"
-            inputMode="numeric"
-            autoComplete="off"
-            placeholder="10 digits"
-            required
-          />
-        </div>
+        {!alumni && (
+          <div className="field">
+            <label htmlFor="pin">Result-checker PIN</label>
+            <input
+              id="pin"
+              name="pin"
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="10 digits"
+              required
+            />
+          </div>
+        )}
         <button type="submit" className="btn btn-primary" disabled={act.busy}>
           {act.busy ? "Checking…" : "Check result"}
         </button>
       </form>
+      {alumni && (
+        <p className="field-note">
+          As a graduate, your archived results are open to you without a PIN or fees.
+        </p>
+      )}
       <Notice kind="error">{act.error}</Notice>
       {shown && (
         <ResultSheet

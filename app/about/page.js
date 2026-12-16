@@ -49,6 +49,12 @@ export default function About() {
         </div>
       </section>
 
+      <section className="section section-wash" aria-labelledby="ceo-title">
+        <div className="wrap">
+          <CeoProfile />
+        </div>
+      </section>
+
       <section className="section">
         <div className="wrap split">
           <div className="prose">
@@ -135,12 +141,6 @@ export default function About() {
             <li className="fact"><strong>Zero bully zone</strong><span>No shouting, so self-esteem stays intact</span></li>
             <li className="fact"><strong>Equal for all</strong><span>Every child treated the same, whatever their background</span></li>
           </ul>
-        </div>
-      </section>
-
-      <section className="section section-wash" aria-labelledby="ceo-title">
-        <div className="wrap">
-          <CeoProfile />
         </div>
       </section>
 

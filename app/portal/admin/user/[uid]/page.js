@@ -10,6 +10,8 @@ import { api } from "@/lib/firebase";
 import { usePortal, PortalShell, PortalMessage, Loading, Notice, useAction } from "@/components/portal/PortalShell";
 import ResultSheet from "@/components/portal/ResultSheet";
 import PassportEditor from "@/components/portal/PassportEditor";
+import AssessmentFields from "@/components/portal/AssessmentFields";
+import { assessmentValue, hasAssessment } from "@/lib/assessment";
 import { CLASSES, GRADUATED, MAX_SCORES, caOf, classroomLabel, assignableSessions, previousClass } from "@/lib/academic";
 import ClassroomPicker from "@/components/portal/ClassroomPicker";
 import { site } from "@/lib/site";
@@ -445,12 +447,15 @@ function ResultBlock({ uid, result, name, email, signature, passport, onSaved })
   const [rows, setRows] = useState(entries);
   const [comment, setComment] = useState(result.comment || "");
   const [headRemark, setHeadRemark] = useState(result.headRemark || "");
+  const [assessment, setAssessment] = useState(assessmentValue(result.assessment));
   const act = useAction();
+  const behavioural = hasAssessment(result.class);
 
   function begin() {
     setRows(entries);
     setComment(result.comment || "");
     setHeadRemark(result.headRemark || "");
+    setAssessment(assessmentValue(result.assessment));
     setEditing(true);
   }
 
@@ -463,7 +468,16 @@ function ResultBlock({ uid, result, name, email, signature, passport, onSaved })
     const out = await act.run(() =>
       api("/api/admin/results", {
         method: "PUT",
-        body: { uid, session: result.session, term: result.term, subjects, scores, comment, headRemark },
+        body: {
+          uid,
+          session: result.session,
+          term: result.term,
+          subjects,
+          scores,
+          comment,
+          headRemark,
+          ...(behavioural ? { assessment } : {}),
+        },
       })
     );
     if (out) {
@@ -561,6 +575,7 @@ function ResultBlock({ uid, result, name, email, signature, passport, onSaved })
           onChange={(e) => setHeadRemark(e.target.value)}
         />
       </div>
+      {behavioural && <AssessmentFields value={assessment} onChange={setAssessment} />}
       {act.error && <p className="form-status" data-state="error" role="alert">{act.error}</p>}
       <div className="panel-actions">
         <button type="submit" className="btn btn-primary btn-sm" disabled={act.busy}>

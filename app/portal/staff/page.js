@@ -11,7 +11,10 @@ import { usePortal, PortalShell, PortalMessage, Loading, Notice, useAction } fro
 import PasswordForm from "@/components/portal/PasswordForm";
 import RankingView from "@/components/portal/RankingView";
 import ChildRequests from "@/components/portal/ChildRequests";
+import ActivityLog from "@/components/portal/ActivityLog";
 import PassportEditor from "@/components/portal/PassportEditor";
+import AssessmentFields from "@/components/portal/AssessmentFields";
+import { assessmentValue, emptyAssessment, hasAssessment } from "@/lib/assessment";
 import { TERMS, MAX_SCORES, classroomLabel, caOf, scoreTotal, gradeFor } from "@/lib/academic";
 import { site } from "@/lib/site";
 
@@ -40,6 +43,9 @@ export default function StaffDashboard() {
           <div className="panel">
             <ChildRequests />
           </div>
+          <div className="panel">
+            <ActivityLog />
+          </div>
           <div className="panel portal-narrow">
             <PasswordForm me={me} onChanged={refresh} />
           </div>
@@ -53,6 +59,7 @@ export default function StaffDashboard() {
     { id: "results", label: "Upload results" },
     { id: "ranking", label: "Ranking" },
     { id: "requests", label: "Child requests" },
+    { id: "activity", label: "Activity logs" },
     { id: "account", label: "My password" },
   ];
 
@@ -79,7 +86,7 @@ export default function StaffDashboard() {
         </div>
       ) : (
         <>
-          {tab !== "requests" && (
+          {tab !== "requests" && tab !== "activity" && (
             <div className="portal-filters" style={{ marginBottom: "1.5rem" }}>
               <div className="field">
                 <label htmlFor="staff-classroom">Classroom</label>
@@ -114,6 +121,7 @@ export default function StaffDashboard() {
           {tab === "results" && <Results term={term} classroom={classroom} />}
           {tab === "ranking" && <RankingView classroom={classroom} session={me.session} term={term} />}
           {tab === "requests" && <ChildRequests />}
+          {tab === "activity" && <ActivityLog />}
         </>
       )}
     </PortalShell>
@@ -164,6 +172,7 @@ function Results({ term, classroom }) {
   const [sheet, setSheet] = useState(null);
   const [scores, setScores] = useState({});
   const [comment, setComment] = useState("");
+  const [assessment, setAssessment] = useState(emptyAssessment());
   const act = useAction();
 
   useEffect(() => {
@@ -198,6 +207,7 @@ function Results({ term, classroom }) {
         }
         setScores(initial);
         setComment(d.result?.comment || "");
+        setAssessment(assessmentValue(d.result?.assessment));
       })
       .catch((e) => act.setError(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -209,10 +219,20 @@ function Results({ term, classroom }) {
     return <Notice kind="warn">There are no pupils in this classroom yet.</Notice>;
   }
 
+  // The behavioural section is only sent for Nursery 1 to Year 6.
+  const behavioural = hasAssessment(sheet?.student?.class);
+  const payload = () => ({
+    term,
+    student: chosen,
+    scores,
+    comment,
+    ...(behavioural ? { assessment } : {}),
+  });
+
   async function save(e) {
     e.preventDefault();
     await act.run(
-      () => api("/api/staff/results", { method: "PUT", body: { term, student: chosen, scores, comment } }),
+      () => api("/api/staff/results", { method: "PUT", body: payload() }),
       "Result saved."
     );
   }
@@ -313,6 +333,10 @@ function Results({ term, classroom }) {
                 />
               </div>
 
+              {behavioural && (
+                <AssessmentFields value={assessment} onChange={setAssessment} />
+              )}
+
               {act.message && <p className="form-status" data-state="success" role="status">{act.message}</p>}
 
               <div className="panel-actions">
@@ -326,7 +350,7 @@ function Results({ term, classroom }) {
                     disabled={act.busy}
                     onClick={async () => {
                       const out = await act.run(
-                        () => api("/api/staff/results", { method: "PUT", body: { term, student: chosen, scores, comment } }),
+                        () => api("/api/staff/results", { method: "PUT", body: payload() }),
                         "Result saved."
                       );
                       if (out) setChosen(next.uid);
