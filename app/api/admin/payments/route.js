@@ -1,15 +1,21 @@
 // /api/admin/payments
-//   GET               -> { students }                  every student and parent, for choosing
-//   GET  ?uid=...     -> { student, bills }            one student's school and other fee bills
-//   PATCH { uid, feeId, paid } -> { bills }            mark one bill paid or unpaid
+//   GET                         -> { students }          every student and parent, for choosing
+//   GET  ?report=outstanding    -> { students }          every student with bills still owed, bills included
+//   GET  ?uid=...               -> { student, bills }    one student's school and other fee bills
+//   PATCH { uid, feeId, paid }  -> { bills }             mark one bill paid or unpaid
 
 import { route, body, ok, callerWithRole, ApiError } from "@/lib/server/api";
 import { allStudents } from "@/lib/server/portal";
-import { billsForStudent, setBillPaid } from "@/lib/server/fees";
+import { billsForStudent, setBillPaid, outstandingReport } from "@/lib/server/fees";
 
 export const GET = route(async (request) => {
   await callerWithRole(request, "admin");
-  const uid = new URL(request.url).searchParams.get("uid");
+  const params = new URL(request.url).searchParams;
+  const uid = params.get("uid");
+
+  if (params.get("report") === "outstanding") {
+    return ok({ students: await outstandingReport() });
+  }
 
   if (!uid) {
     const students = (await allStudents())

@@ -14,7 +14,7 @@ import RankingView from "@/components/portal/RankingView";
 import SignatureEditor from "@/components/portal/SignatureEditor";
 import ChildRequests from "@/components/portal/ChildRequests";
 import ClassroomPicker from "@/components/portal/ClassroomPicker";
-import ActivityLog from "@/components/portal/ActivityLog";
+import Outstanding from "@/components/portal/Outstanding";
 import { CLASSES, GRADUATED, TERMS, classroomId, classroomLabel, sessionOptions, currentSession } from "@/lib/academic";
 import { site } from "@/lib/site";
 
@@ -23,7 +23,7 @@ const TABS = [
   { id: "classes", label: "Classes" },
   { id: "create", label: "Create account" },
   { id: "requests", label: "Child requests" },
-  { id: "activity", label: "Activity logs" },
+  { id: "outstanding", label: "Outstanding" },
   { id: "fees", label: "Fees" },
   { id: "payments", label: "Payments" },
   { id: "subjects", label: "Subjects" },
@@ -87,7 +87,7 @@ export default function AdminDashboard() {
       {tab === "classes" && <ClassesTab />}
       {tab === "create" && <CreateAccount onCreated={loadUsers} />}
       {tab === "requests" && <ChildRequests />}
-      {tab === "activity" && <ActivityLog />}
+      {tab === "outstanding" && <Outstanding />}
       {tab === "fees" && <FeesAdmin />}
       {tab === "payments" && <PaymentsAdmin />}
       {tab === "subjects" && <SubjectEditor />}

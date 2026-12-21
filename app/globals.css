@@ -762,6 +762,15 @@ p { margin: 0; text-wrap: pretty; }
 .fee-part .hint { flex-basis: 100%; }
 .notice-list { margin: 0.35rem 0 0; padding-left: 1.1rem; }
 .notice-list li { margin: 0.15rem 0; }
+
+/* Outstanding tab: click a student to open the bills they still owe. */
+.row-link { cursor: pointer; }
+.row-link:hover, .row-link:focus-visible { background: var(--paper); }
+.row-link:focus-visible { outline: 2px solid var(--crest-blue); outline-offset: -2px; }
+.row-link-toggle { white-space: nowrap; font-weight: 700; color: var(--crest-blue); }
+.row-detail > td { background: var(--paper); }
+.outstanding-detail { padding: 0.5rem 0.25rem 0.75rem; }
+.table-inner { margin-top: 0.35rem; }
 .form-status { font-weight: 600; padding: 0.875rem 1rem; border-radius: 0.75rem; }
 .form-status[data-state="success"] { background: #e3f6e8; color: #145a2c; }
 .form-status[data-state="error"] { background: #fde8e1; color: #8a2b0a; }
