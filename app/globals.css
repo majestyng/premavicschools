@@ -1096,22 +1096,34 @@ p { margin: 0; text-wrap: pretty; }
 .pill-wait { background: var(--gold-wash); color: #6b4a00; }
 
 .table-scroll { overflow-x: auto; border: 2px solid var(--line); border-radius: 0.75rem; background: var(--white); }
-.table { width: 100%; border-collapse: collapse; font-size: 1rem; }
-.table th, .table td { padding: 0.7rem 0.9rem; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; }
-.table thead th { background: var(--blue-wash); color: var(--ink); font-size: 0.9375rem; white-space: nowrap; }
+.table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
+.table th, .table td { padding: 0.35rem 0.55rem; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.table thead th {
+  background: var(--blue-wash); color: var(--ink); font-size: 0.6875rem; font-weight: 700;
+  letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap;
+}
 .table tbody tr:last-child td, .table tbody tr:last-child th { border-bottom: 0; }
 .table tfoot td { background: var(--paper); font-weight: 700; border-top: 2px solid var(--line); border-bottom: 0; }
+.table .pill { font-size: 0.6875rem; padding: 0.1rem 0.45rem; }
 .cell-email { word-break: break-all; }
+
+/* The result itself stays a shade larger and keeps its normal headers: it is
+   read, not scanned, and pupils view it on phones. */
+.table.result-table { font-size: 0.9375rem; }
+.table.result-table th, .table.result-table td { padding: 0.5rem 0.65rem; }
+.table.result-table thead th { font-size: 0.8125rem; letter-spacing: normal; text-transform: none; }
+@media (max-width: 760px) { .table.result-table { font-size: 0.875rem; } }
+
+/* Every portal table keeps the compact activity-log rhythm, tighter again on a
+   phone, so a long list is scannable without endless scrolling. */
+@media (max-width: 760px) {
+  .table { font-size: 0.75rem; }
+  .table th, .table td { padding: 0.28rem 0.4rem; }
+}
 
 /* Activity logs: a long, quiet list — rows stay small and columns drop away
    on a phone so the whole log is readable without endless scrolling. */
-.activity-logs .table { font-size: 0.8125rem; }
-.activity-logs .table th, .activity-logs .table td { padding: 0.3rem 0.5rem; white-space: nowrap; }
-.activity-logs .table thead th {
-  font-size: 0.6875rem; letter-spacing: 0.05em; text-transform: uppercase;
-  padding: 0.3rem 0.5rem;
-}
-.activity-logs .pill { font-size: 0.6875rem; padding: 0.1rem 0.45rem; white-space: nowrap; }
+.activity-logs .table th, .activity-logs .table td { white-space: nowrap; }
 .activity-logs .log-when { font-variant-numeric: tabular-nums; text-align: left; }
 .activity-logs .log-when .log-time { display: block; color: var(--muted); font-size: 0.6875rem; }
 .activity-logs .cell-email {
@@ -1120,8 +1132,6 @@ p { margin: 0; text-wrap: pretty; }
 .activity-logs .log-uid { font-size: 0.6875rem; }
 
 @media (max-width: 760px) {
-  .activity-logs .table { font-size: 0.75rem; }
-  .activity-logs .table th, .activity-logs .table td { padding: 0.25rem 0.35rem; }
   .activity-logs .cell-email { max-width: 7rem; }
   .activity-logs .log-uid { display: none; }
   /* Class, campus and role are the first to go on a small screen: the row
@@ -1129,10 +1139,10 @@ p { margin: 0; text-wrap: pretty; }
   .activity-logs .log-opt { display: none; }
 }
 .score-table input {
-  width: 5rem; font: 600 1rem var(--body); padding: 0.45rem 0.6rem;
+  width: 4.5rem; font: 600 0.9rem var(--body); padding: 0.3rem 0.4rem;
   border: 2px solid var(--line); border-radius: 0.5rem; background: var(--paper);
 }
-.score-table input.subject-input { width: 100%; min-width: 9rem; font-weight: 700; }
+.score-table input.subject-input { width: 100%; min-width: 8rem; font-weight: 700; }
 .score-table input:focus { outline: none; border-color: var(--crest-blue); box-shadow: 0 0 0 3px var(--gold); }
 .score-table th[scope="row"] { font-weight: 700; }
 
