@@ -291,7 +291,7 @@ export default function AdminUser({ params }) {
                     </div>
                     <p className="field-note">
                       {user.fees.some((b) => !b.paid)
-                        ? <>Outstanding: <strong>₦{user.fees.filter((b) => !b.paid).reduce((n, b) => n + (b.outstanding ?? b.amount), 0).toLocaleString()}</strong>. Results stay locked until this is paid.</>
+                        ? <>Outstanding: <strong>₦{user.fees.filter((b) => !b.paid).reduce((n, b) => n + (b.outstanding ?? b.amount), 0).toLocaleString()}</strong>. A term&rsquo;s result stays locked until that term&rsquo;s fees are paid in full; other terms are unaffected.</>
                         : "All fees are paid."}
                     </p>
                   </>

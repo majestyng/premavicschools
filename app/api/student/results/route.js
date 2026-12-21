@@ -1,15 +1,16 @@
 // POST /api/student/results  { session, term, pin }
 // Returns one term's result, only with a valid PIN for THAT session, and only
-// once every outstanding school or other fee has been paid. Graduated alumni
-// still need a PIN (one per session) but are exempt from the fee lock. Acts for
-// the child named in X-Student-Id, or the account's own student.
+// once the fees for that session and term have been paid in full — fees owed
+// for another term do not block this one. Graduated alumni still need a PIN
+// (one per session) but are exempt from the fee lock. Acts for the child named
+// in X-Student-Id, or the account's own student.
 
 import { route, body, ok, callerWithRole, studentFor, ApiError } from "@/lib/server/api";
 import { read } from "@/lib/server/firebase-admin";
 import { checkTerm, checkSession, headSignature, placement } from "@/lib/server/portal";
 import { assertPin } from "@/lib/server/pins";
 import { publicResult } from "@/lib/server/results";
-import { billsForStudent } from "@/lib/server/fees";
+import { resultLockFor } from "@/lib/server/fees";
 import { passportFor } from "@/lib/server/passports";
 import { sessionKey, GRADUATED } from "@/lib/academic";
 
@@ -28,11 +29,13 @@ export const POST = route(async (request) => {
 
   const alumni = placement(student).class === GRADUATED;
   if (!alumni) {
-    const { owed, bills } = await billsForStudent(sid);
-    if (owed > 0) {
-      const unpaid = bills.filter((b) => !b.paid).map((b) => b.name).join(", ");
+    // This term's fees only: 1st term may be clear while 2nd term still owes.
+    const lock = await resultLockFor(sid, session, term);
+    if (lock.owed > 0) {
       throw new ApiError(
-        `Results are locked until outstanding payments are cleared: ₦${owed.toLocaleString()} for ${unpaid}.`,
+        `The ${term} term result for ${session} is locked until that term's fees are paid in full: ` +
+          `₦${lock.owed.toLocaleString()} outstanding for ${lock.unpaid.join(", ")}. ` +
+          "Other terms are not affected.",
         402
       );
     }

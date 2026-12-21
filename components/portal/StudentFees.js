@@ -2,8 +2,8 @@
 
 // Student & parent: school and other fees. Pay the bills you choose through
 // Paystack. School fees can be paid in parts (at least 70% first, the rest
-// later); other fees are paid in full. Results stay locked until every bill
-// is paid.
+// later); other fees are paid in full. Each term unlocks separately: a
+// term's result can be checked once that term's fees are paid in full.
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/firebase";
@@ -55,6 +55,14 @@ export default function StudentFees() {
   if (!data) return <section className="panel"><Loading what="Checking your fees" /></section>;
 
   const unpaid = data.bills.filter((b) => !b.paid);
+  // One line per term whose result stays locked until its fees are cleared.
+  const lockedTerms = Object.entries(
+    unpaid.reduce((acc, b) => {
+      const key = `${TERM_LABEL[b.term] || b.term}, ${b.session}`;
+      acc[key] = (acc[key] || 0) + b.outstanding;
+      return acc;
+    }, {})
+  );
   const billById = Object.fromEntries(data.bills.map((b) => [b.id, b]));
   const chosenItems = () =>
     picked
@@ -103,10 +111,22 @@ export default function StudentFees() {
       ) : (
         <>
           <p className="field-note">
-            Outstanding: <strong>{naira(data.owed)}</strong>. Results are locked until every
-            bill below is paid in full. School fees can be paid in parts: at least{" "}
+            Outstanding: <strong>{naira(data.owed)}</strong>. Each term unlocks on its own: a
+            result can be checked once every fee for that term is paid in full, so paying off one
+            term does not wait on another. School fees can be paid in parts: at least{" "}
             {Math.round(MIN_PART * 100)}% now, the rest later. Other fees are paid in full.
           </p>
+
+          {lockedTerms.length > 0 && (
+            <div className="notice notice-warn" role="status">
+              <strong>Results still locked (term fees not cleared 100%):</strong>
+              <ul className="notice-list">
+                {lockedTerms.map(([label, amount]) => (
+                  <li key={label}>{label} — {naira(amount)} outstanding</li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="table-scroll">
             <table className="table">
               <thead>

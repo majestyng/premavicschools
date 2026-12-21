@@ -149,7 +149,8 @@ export default function FeesAdmin() {
           <h2>Parents with outstanding payments</h2>
           <p className="field-note">
             Send a reminder to one parent or to everyone here. Reminders appear on the
-            parent&rsquo;s portal. Results stay locked until the bills are paid.
+            parent&rsquo;s portal. A term&rsquo;s result stays locked until that term&rsquo;s
+            bills are paid in full.
           </p>
           {report.defaulters.length === 0 ? (
             <Notice kind="success">Nobody has an outstanding payment.</Notice>
