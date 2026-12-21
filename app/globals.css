@@ -1102,6 +1102,32 @@ p { margin: 0; text-wrap: pretty; }
 .table tbody tr:last-child td, .table tbody tr:last-child th { border-bottom: 0; }
 .table tfoot td { background: var(--paper); font-weight: 700; border-top: 2px solid var(--line); border-bottom: 0; }
 .cell-email { word-break: break-all; }
+
+/* Activity logs: a long, quiet list — rows stay small and columns drop away
+   on a phone so the whole log is readable without endless scrolling. */
+.activity-logs .table { font-size: 0.8125rem; }
+.activity-logs .table th, .activity-logs .table td { padding: 0.3rem 0.5rem; white-space: nowrap; }
+.activity-logs .table thead th {
+  font-size: 0.6875rem; letter-spacing: 0.05em; text-transform: uppercase;
+  padding: 0.3rem 0.5rem;
+}
+.activity-logs .pill { font-size: 0.6875rem; padding: 0.1rem 0.45rem; white-space: nowrap; }
+.activity-logs .log-when { font-variant-numeric: tabular-nums; text-align: left; }
+.activity-logs .log-when .log-time { display: block; color: var(--muted); font-size: 0.6875rem; }
+.activity-logs .cell-email {
+  max-width: 13rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; word-break: normal;
+}
+.activity-logs .log-uid { font-size: 0.6875rem; }
+
+@media (max-width: 760px) {
+  .activity-logs .table { font-size: 0.75rem; }
+  .activity-logs .table th, .activity-logs .table td { padding: 0.25rem 0.35rem; }
+  .activity-logs .cell-email { max-width: 7rem; }
+  .activity-logs .log-uid { display: none; }
+  /* Class, campus and role are the first to go on a small screen: the row
+     still says when, what, which pupil, which term and who did it. */
+  .activity-logs .log-opt { display: none; }
+}
 .score-table input {
   width: 5rem; font: 600 1rem var(--body); padding: 0.45rem 0.6rem;
   border: 2px solid var(--line); border-radius: 0.5rem; background: var(--paper);
