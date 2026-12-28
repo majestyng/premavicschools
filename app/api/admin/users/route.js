@@ -122,7 +122,8 @@ export const GET = route(async (request) => {
     if (u.role === "student") {
       const s = students[uid];
       row.hasOwnStudent = Boolean(s);
-      row.name = s?.bio?.fullName || "";
+      // A parent's own name lives on the user record; a pupil's on the student.
+      row.name = s?.bio?.fullName || u.name || "";
       row.campus = s?.campus;
       row.class = s ? placement(s, session).class : null;
       // A parent account with no student record of its own has nothing to

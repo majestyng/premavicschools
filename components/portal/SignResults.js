@@ -1,0 +1,219 @@
+"use client";
+
+// Admin: results that were uploaded without a Head Teacher's remark. Add the
+// remark here and the result leaves the list — anything already signed never
+// appears.
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { api } from "@/lib/firebase";
+import { useAction, Loading, Notice } from "@/components/portal/PortalShell";
+import { site } from "@/lib/site";
+
+const TERM_LABEL = { "1st": "1st term", "2nd": "2nd term", "3rd": "3rd term" };
+
+export default function SignResults() {
+  const [items, setItems] = useState(null);
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(null); // `${uid}|${session}|${term}` of the row being signed
+  const [draft, setDraft] = useState("");
+  const act = useAction();
+
+  async function load() {
+    act.setError("");
+    try {
+      const d = await api("/api/admin/sign-results", { method: "GET" });
+      setItems(d.items);
+      setOpen((cur) => (d.items || []).some((i) => keyOf(i) === cur) ? cur : null);
+    } catch (e) {
+      act.setError(e.message);
+    }
+  }
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (act.error && !items) return <Notice kind="error">{act.error}</Notice>;
+  if (!items) return <Loading what="Loading results to sign" />;
+
+  const needle = q.trim().toLowerCase();
+  const rows = items.filter(
+    (i) =>
+      !needle ||
+      (i.name || "").toLowerCase().includes(needle) ||
+      i.session.toLowerCase().includes(needle) ||
+      (i.class || "").toLowerCase().includes(needle)
+  );
+
+  async function save(item) {
+    const out = await act.run(() =>
+      api("/api/admin/sign-results", {
+        body: { uid: item.uid, session: item.session, term: item.term, headRemark: draft },
+      })
+    );
+    if (out) {
+      setItems((list) => list.filter((i) => keyOf(i) !== keyOf(item)));
+      setOpen(null);
+      setDraft("");
+    }
+  }
+
+  return (
+    <section className="form">
+      <h2>Sign Results</h2>
+      <p className="field-note">
+        Results that have been uploaded but carry no Head Teacher&rsquo;s remark yet. Write the
+        remark and it is added to the result — with the signature from Settings — and the row
+        leaves this list. Results that already have a remark never appear here.
+      </p>
+
+      <div className="portal-filters">
+        <div className="field">
+          <label htmlFor="sign-search">Search by pupil, class or session</label>
+          <input
+            id="sign-search"
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="e.g. Ada, Year 3, 2026/2027"
+          />
+        </div>
+        <div className="field">
+          <span className="field-note">&nbsp;</span>
+          <div className="panel-actions">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={load}>
+              Refresh
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <p className="portal-count">
+        {rows.length} result{rows.length === 1 ? "" : "s"} waiting for a remark
+      </p>
+
+      {act.error && <Notice kind="error">{act.error}</Notice>}
+
+      {rows.length === 0 ? (
+        <Notice kind="success">
+          {items.length === 0
+            ? "Every uploaded result has a Head Teacher's remark."
+            : "No results match that search."}
+        </Notice>
+      ) : (
+        <div className="table-scroll">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Pupil</th>
+                <th>Class</th>
+                <th>Campus</th>
+                <th>Term / session</th>
+                <th>Uploaded</th>
+                <th><span className="sr-only">Remark</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((item) => {
+                const id = keyOf(item);
+                const isOpen = open === id;
+                return (
+                  <SignRow
+                    key={id}
+                    item={item}
+                    open={isOpen}
+                    draft={draft}
+                    busy={act.busy}
+                    onOpen={() => {
+                      setOpen(isOpen ? null : id);
+                      setDraft("");
+                    }}
+                    onDraft={setDraft}
+                    onSave={() => save(item)}
+                  />
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+const keyOf = (i) => `${i.uid}|${i.session}|${i.term}`;
+
+function SignRow({ item, open, draft, busy, onOpen, onDraft, onSave }) {
+  const when = item.uploadedAt
+    ? new Date(item.uploadedAt).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "2-digit" })
+    : "–";
+
+  return (
+    <>
+      <tr
+        className="row-link"
+        aria-expanded={open}
+        tabIndex={0}
+        onClick={onOpen}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onOpen();
+          }
+        }}
+      >
+        <td>
+          <strong>{item.name || <span className="muted">Not set</span>}</strong>
+        </td>
+        <td>{item.class || "–"}</td>
+        <td>{site.campuses.find((c) => c.id === item.campus)?.state || item.campus || "–"}</td>
+        <td>{TERM_LABEL[item.term] || item.term}, {item.session}</td>
+        <td>{when}</td>
+        <td className="row-link-toggle">
+          {open ? "Close" : "Add remark"}
+          <span aria-hidden="true">{open ? " ▲" : " ▼"}</span>
+        </td>
+      </tr>
+
+      {open && (
+        <tr className="row-detail">
+          <td colSpan={6}>
+            <div className="outstanding-detail">
+              <p className="field-note">
+                Head Teacher&rsquo;s remark for {item.name || "this pupil"} —{" "}
+                {TERM_LABEL[item.term] || item.term}, {item.session}
+                {item.class ? `, ${item.class}` : ""}.
+              </p>
+              <div className="field">
+                <label htmlFor={`remark-${keyOf(item)}`}>Head Teacher&rsquo;s remark</label>
+                <textarea
+                  id={`remark-${keyOf(item)}`}
+                  rows={3}
+                  maxLength={600}
+                  value={draft}
+                  onChange={(e) => onDraft(e.target.value)}
+                  placeholder="e.g. A hard-working pupil. Keep it up."
+                />
+              </div>
+              <div className="panel-actions">
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={busy || !draft.trim()}
+                  onClick={onSave}
+                >
+                  {busy ? "Saving…" : "Add remark to result"}
+                </button>
+                <Link className="btn btn-outline btn-sm" href={`/portal/admin/user/${item.uid}`}>
+                  Open pupil
+                </Link>
+              </div>
+            </div>
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}

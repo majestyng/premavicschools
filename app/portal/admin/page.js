@@ -16,6 +16,7 @@ import ChildRequests from "@/components/portal/ChildRequests";
 import ClassroomPicker from "@/components/portal/ClassroomPicker";
 import Outstanding from "@/components/portal/Outstanding";
 import ActivityLog from "@/components/portal/ActivityLog";
+import SignResults from "@/components/portal/SignResults";
 import { CLASSES, GRADUATED, TERMS, classroomId, classroomLabel, sessionOptions, currentSession } from "@/lib/academic";
 import { site } from "@/lib/site";
 
@@ -24,6 +25,7 @@ const TABS = [
   { id: "classes", label: "Classes" },
   { id: "create", label: "Create account" },
   { id: "requests", label: "Child requests" },
+  { id: "sign", label: "Sign Results" },
   { id: "outstanding", label: "Outstanding" },
   { id: "activity", label: "Activity logs" },
   { id: "fees", label: "Fees" },
@@ -89,6 +91,7 @@ export default function AdminDashboard() {
       {tab === "classes" && <ClassesTab />}
       {tab === "create" && <CreateAccount onCreated={loadUsers} />}
       {tab === "requests" && <ChildRequests />}
+      {tab === "sign" && <SignResults />}
       {tab === "outstanding" && <Outstanding />}
       {tab === "activity" && <ActivityLog />}
       {tab === "fees" && <FeesAdmin />}
@@ -107,14 +110,28 @@ export default function AdminDashboard() {
 
 // --- People -----------------------------------------------------------------
 
+// Each "Showing" option is one group. Pupils are the children on an account
+// (and any pupil who signs in themselves); parents are the accounts that only
+// manage their children, so they never carry a class.
+const isPupil = (u) => u.role === "student" && Boolean(u.isWard || u.hasOwnStudent);
+
+const PEOPLE_VIEWS = [
+  { id: "current", label: "Students (current)", noun: ["current student", "current students"], match: (u) => isPupil(u) && u.class !== GRADUATED },
+  { id: "students", label: "Students (overall)", noun: ["student", "students"], match: isPupil },
+  { id: "parents", label: "Parents", noun: ["parent", "parents"], match: (u) => u.role === "student" && !isPupil(u) },
+  { id: "staff", label: "Staff", noun: ["staff member", "staff members"], match: (u) => u.role === "staff" },
+  { id: "admin", label: "Administrators", noun: ["administrator", "administrators"], match: (u) => u.role === "admin" },
+];
+
 function People({ users, reload }) {
   const [q, setQ] = useState("");
-  const [role, setRole] = useState("student");
+  const [view, setView] = useState("current");
+  const shown = PEOPLE_VIEWS.find((v) => v.id === view) || PEOPLE_VIEWS[0];
   const rows = useMemo(() => {
     if (!users) return [];
     const needle = q.trim().toLowerCase();
     return users
-      .filter((u) => u.role === role)
+      .filter(shown.match)
       .filter(
         (u) =>
           !needle ||
@@ -122,9 +139,12 @@ function People({ users, reload }) {
           (u.email || "").toLowerCase().includes(needle)
       )
       .sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email));
-  }, [users, q, role]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [users, q, view]);
 
   if (!users) return <Loading what="Loading people" />;
+
+  const showClass = view === "current" || view === "students";
 
   return (
     <>
@@ -141,15 +161,17 @@ function People({ users, reload }) {
         </div>
         <div className="field">
           <label htmlFor="role">Showing</label>
-          <select id="role" value={role} onChange={(e) => setRole(e.target.value)}>
-            <option value="student">Students</option>
-            <option value="staff">Staff</option>
-            <option value="admin">Administrators</option>
+          <select id="role" value={view} onChange={(e) => setView(e.target.value)}>
+            {PEOPLE_VIEWS.map((v) => (
+              <option key={v.id} value={v.id}>{v.label}</option>
+            ))}
           </select>
         </div>
       </div>
 
-      <p className="portal-count">{rows.length} {rows.length === 1 ? "account" : "accounts"}</p>
+      <p className="portal-count">
+        {rows.length} {rows.length === 1 ? shown.noun[0] : shown.noun[1]}
+      </p>
 
       <p className="portal-back">
         <button type="button" className="btn btn-ghost btn-sm" onClick={reload}>Refresh</button>
@@ -164,8 +186,8 @@ function People({ users, reload }) {
               <tr>
                 <th>Name</th>
                 <th>Email</th>
-                {role === "student" && <><th>Class</th><th>Campus</th></>}
-                {role === "staff" && <th>Classrooms</th>}
+                {showClass && <><th>Class</th><th>Campus</th></>}
+                {view === "staff" && <th>Classrooms</th>}
                 <th>Status</th>
                 <th><span className="sr-only">Actions</span></th>
               </tr>
@@ -175,13 +197,13 @@ function People({ users, reload }) {
                 <tr key={u.uid}>
                   <td>{u.name || <span className="muted">Not set</span>}</td>
                   <td className="cell-email">{u.email}</td>
-                  {role === "student" && (
+                  {showClass && (
                     <>
                       <td>{u.class || <span className="muted">—</span>}</td>
                       <td>{site.campuses.find((c) => c.id === u.campus)?.state || u.campus}</td>
                     </>
                   )}
-                  {role === "staff" && (
+                  {view === "staff" && (
                     <td>
                       {(u.classrooms?.length ? u.classrooms : u.classroom ? [u.classroom] : []).length ? (
                         (u.classrooms?.length ? u.classrooms : [u.classroom]).map((room) => (
@@ -195,10 +217,14 @@ function People({ users, reload }) {
                     </td>
                   )}
                   <td>
-                    {u.isWard ? (
-                      <span className="pill pill-wait">Child on account</span>
-                    ) : u.disabled ? (
+                    {u.disabled ? (
                       <span className="pill pill-off">Disabled</span>
+                    ) : u.class === GRADUATED ? (
+                      <span className="pill pill-on">Graduated</span>
+                    ) : u.isWard ? (
+                      <span className="pill pill-wait">Child on account</span>
+                    ) : view === "parents" ? (
+                      <span className="pill pill-on">Parent</span>
                     ) : u.role === "student" && !u.bioComplete ? (
                       <span className="pill pill-wait">Bio data pending</span>
                     ) : (
