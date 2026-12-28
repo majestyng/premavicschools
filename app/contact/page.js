@@ -9,7 +9,7 @@ export const metadata = pageMeta({
   path: "/contact",
   title: "Contact us",
   description:
-    "Reach Premavic Schools by phone, email or in person. Campuses at 6 Sola Martins Street, New Oko Oba, Abule-Egba, Lagos and Ijaba-Powerline, Iyesi, Ota, Ogun State. Book a visit or send an enquiry.",
+    "Reach Premavic Schools by phone, email or in person. Campuses at 6 Sola Martins Street, New Oko Oba, Abule-Egba, Lagos and 13-15 Premavic Street, Ota 112104, Ogun State. Book a visit or send an enquiry.",
   keywords: ["Premavic Schools contact", "Premavic Schools address", "school in New Oko Oba Abule Egba", "school Iyesi Ota Ogun", "book school visit Lagos"],
 });
 
