@@ -105,6 +105,14 @@ export default function FeesAdmin() {
             <Notice>No fees for {termLabel(term)}, {session} yet. Add them above, or reapply them from another term.</Notice>
           ) : (
             <>
+              {shown.some((i) => i.scope === "session") && (
+                <p className="field-note">
+                  Fees marked <strong>Once per session</strong> (the PTA levy) are charged once
+                  for the whole session rather than per term, so they are listed with every term
+                  and count towards each of them. Everything else here belongs to{" "}
+                  {termLabel(term)} only.
+                </p>
+              )}
               <div className="table-scroll">
                 <table className="table">
                   <thead>
@@ -279,7 +287,8 @@ function ReapplyFees({ sessions, onDone }) {
 
 // One click loads the school's published price list for the session: every
 // class at both campuses, with the optional fees marked. Fees already set are
-// skipped, so pressing it again changes nothing.
+// skipped, so pressing it again changes nothing — except a fee stored under
+// the wrong charge (per term vs per session), which is corrected in place.
 function ScheduleLoader({ onDone }) {
   const [result, setResult] = useState("");
   const act = useAction();
@@ -299,6 +308,7 @@ function ScheduleLoader({ onDone }) {
     if (out) {
       setResult(
         `${out.created} ${out.created === 1 ? "fee" : "fees"} added for ${out.label}` +
+          (out.updated ? `, ${out.updated} corrected to match the price list` : "") +
           (out.skipped ? `, ${out.skipped} already set and left alone` : "") +
           ". Check the prices below and change any that differ."
       );
@@ -319,7 +329,10 @@ function ScheduleLoader({ onDone }) {
       <p className="field-note">
         Adds every fee for 2nd term, 2026/2027 at both campuses: school fees, exam, afternoon
         lesson, career day, chess, PTA and the school bus (marked optional), at the school&rsquo;s
-        published prices. Fees already set are left alone, so it is safe to press again.
+        published prices. Fees already set are left alone, and a fee charged for the wrong
+        period (per term vs once per session) is corrected, so it is safe to press again.
+        Session-wide fees — the PTA levy — then show under every term of the session; everything
+        else belongs to 2nd term only.
       </p>
       {act.error && <p className="form-status" data-state="error" role="alert">{act.error}</p>}
       {result && <p className="form-status" data-state="success" role="status">{result}</p>}
