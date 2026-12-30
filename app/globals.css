@@ -780,6 +780,10 @@ p { margin: 0; text-wrap: pretty; }
 .bill-part input:focus { outline: none; border-color: var(--crest-blue); box-shadow: 0 0 0 3px var(--gold); }
 .bill-actions .form-status { flex-basis: 100%; margin: 0.2rem 0 0; font-size: 0.875rem; padding: 0.4rem 0.65rem; }
 .table-inner { margin-top: 0.35rem; }
+/* Sign Results: the pupil's own result, shown above the remark box while it
+   is being written. Scrolls on its own so the box and Save stay in reach. */
+.sign-preview { margin: 0.7rem 0 0.9rem; max-height: 65vh; overflow: auto; padding: 0.15rem 0.35rem 0.35rem; }
+.sign-preview > .field-note { margin-bottom: 0.4rem; }
 .form-status { font-weight: 600; padding: 0.875rem 1rem; border-radius: 0.75rem; }
 .form-status[data-state="success"] { background: #e3f6e8; color: #145a2c; }
 .form-status[data-state="error"] { background: #fde8e1; color: #8a2b0a; }

@@ -1,5 +1,7 @@
 // GET  /api/admin/sign-results -> { items }   every uploaded result that has no
 //                                              Head Teacher's remark yet
+// GET  ?uid=&session=&term=     -> { preview } one result, exactly as it stands
+//                                              now, for the remark preview
 // POST { uid, session, term, headRemark }     add the remark to one of them
 //
 // Admins only. A result with a remark (in the assessment block or as the
@@ -8,7 +10,8 @@
 
 import { route, body, ok, callerWithRole, ApiError } from "@/lib/server/api";
 import { read, write } from "@/lib/server/firebase-admin";
-import { checkTerm, checkSession, audit, allStudents } from "@/lib/server/portal";
+import { checkTerm, checkSession, audit, allStudents, headSignature } from "@/lib/server/portal";
+import { passportFor } from "@/lib/server/passports";
 import { logResultActivity } from "@/lib/server/activity";
 import { sessionKey, sessionLabel, TERMS } from "@/lib/academic";
 
@@ -19,6 +22,29 @@ const termIndex = (t) => TERMS.findIndex((x) => x.id === t);
 
 export const GET = route(async (request) => {
   await callerWithRole(request, "admin");
+
+  const params = new URL(request.url).searchParams;
+  const uid = params.get("uid");
+
+  // One result on its own, for the preview shown above the remark box: the
+  // sheet exactly as it stands now (scores, class teacher's comment, ratings)
+  // so the Head Teacher's remark can be written with the pupil in view.
+  if (uid) {
+    const session = checkSession(params.get("session"));
+    const term = checkTerm(params.get("term"));
+    const result = await read(`results/${sessionKey(session)}/${term}/${uid}`);
+    if (!result) throw new ApiError("That result has not been uploaded yet.", 404);
+    const student = (await read(`students/${uid}`)) || {};
+    return ok({
+      preview: {
+        result,
+        name: student.bio?.fullName || "",
+        email: student.email || "",
+        passport: (await passportFor(uid)) || null,
+        signature: await headSignature(),
+      },
+    });
+  }
 
   const tree = (await read("results")) || {};
   const students = await allStudents();

@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/firebase";
 import { useAction, Loading, Notice } from "@/components/portal/PortalShell";
+import ResultSheet from "@/components/portal/ResultSheet";
 import { site } from "@/lib/site";
 
 const TERM_LABEL = { "1st": "1st term", "2nd": "2nd term", "3rd": "3rd term" };
@@ -17,16 +18,55 @@ export default function SignResults() {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(null); // `${uid}|${session}|${term}` of the row being signed
   const [draft, setDraft] = useState("");
+  const [preview, setPreview] = useState(null); // { key, data?, error? } result shown above the remark box
   const act = useAction();
 
   async function load() {
     act.setError("");
     try {
       const d = await api("/api/admin/sign-results", { method: "GET" });
+      // Never blank the list over a response we did not understand: keep what
+      // is on screen and say so instead.
+      if (!Array.isArray(d.items)) {
+        throw new Error("The list of results waiting for a remark could not be read. Try again.");
+      }
       setItems(d.items);
-      setOpen((cur) => (d.items || []).some((i) => keyOf(i) === cur) ? cur : null);
+      setOpen((cur) => (d.items.some((i) => keyOf(i) === cur) ? cur : null));
+      setPreview((cur) =>
+        cur && d.items.some((i) => keyOf(i) === cur.key) ? cur : null
+      );
     } catch (e) {
       act.setError(e.message);
+    }
+  }
+
+  /**
+   * Open one row for signing: bring up that pupil's result as it stands now,
+   * so the remark can be written with the scores, comments and ratings in
+   * view. Fetched on demand — the list itself stays light.
+   */
+  async function openRow(item) {
+    const id = keyOf(item);
+    if (open === id) {
+      setOpen(null);
+      setPreview(null);
+      setDraft("");
+      return;
+    }
+    setOpen(id);
+    setDraft("");
+    setPreview({ key: id }); // no data yet: the row shows it is loading
+    try {
+      const qs = new URLSearchParams({
+        uid: item.uid,
+        session: item.session,
+        term: item.term,
+      });
+      const d = await api(`/api/admin/sign-results?${qs}`, { method: "GET" });
+      if (!d.preview?.result) throw new Error("That result could not be loaded.");
+      setPreview({ key: id, data: d.preview });
+    } catch (e) {
+      setPreview({ key: id, error: e.message });
     }
   }
 
@@ -56,6 +96,7 @@ export default function SignResults() {
     if (out) {
       setItems((list) => list.filter((i) => keyOf(i) !== keyOf(item)));
       setOpen(null);
+      setPreview(null);
       setDraft("");
     }
   }
@@ -125,11 +166,9 @@ export default function SignResults() {
                     item={item}
                     open={isOpen}
                     draft={draft}
+                    preview={preview}
                     busy={act.busy}
-                    onOpen={() => {
-                      setOpen(isOpen ? null : id);
-                      setDraft("");
-                    }}
+                    onOpen={() => openRow(item)}
                     onDraft={setDraft}
                     onSave={() => save(item)}
                   />
@@ -145,10 +184,11 @@ export default function SignResults() {
 
 const keyOf = (i) => `${i.uid}|${i.session}|${i.term}`;
 
-function SignRow({ item, open, draft, busy, onOpen, onDraft, onSave }) {
+function SignRow({ item, open, draft, preview, busy, onOpen, onDraft, onSave }) {
   const when = item.uploadedAt
     ? new Date(item.uploadedAt).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "2-digit" })
     : "–";
+  const shown = preview && preview.key === keyOf(item) ? preview : null;
 
   return (
     <>
@@ -186,6 +226,31 @@ function SignRow({ item, open, draft, busy, onOpen, onDraft, onSave }) {
                 {TERM_LABEL[item.term] || item.term}, {item.session}
                 {item.class ? `, ${item.class}` : ""}.
               </p>
+
+              {/* The result itself, right above the remark box: what the sheet
+                  shows today, so the remark is written with the pupil's
+                  scores, comments and ratings in view. */}
+              <div className="sign-preview">
+                <p className="field-note">
+                  The result as it stands now, before your remark is added:
+                </p>
+                {!shown ? null : shown.error ? (
+                  <Notice kind="error">{shown.error}</Notice>
+                ) : !shown.data ? (
+                  <Loading what="Loading this result" />
+                ) : (
+                  <ResultSheet
+                    session={item.session}
+                    term={item.term}
+                    name={shown.data.name}
+                    email={shown.data.email}
+                    result={shown.data.result}
+                    signature={shown.data.signature}
+                    passport={shown.data.passport}
+                  />
+                )}
+              </div>
+
               <div className="field">
                 <label htmlFor={`remark-${keyOf(item)}`}>Head Teacher&rsquo;s remark</label>
                 <textarea

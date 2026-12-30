@@ -31,11 +31,41 @@ export default function Outstanding() {
     setError("");
     try {
       const d = await api("/api/admin/payments?report=outstanding", { method: "GET" });
+      // Never blank the list over a response we did not understand: keep what
+      // is on screen and say so instead.
+      if (!Array.isArray(d.students)) {
+        throw new Error("The list of students owing money could not be read. Try again.");
+      }
       setRows(d.students);
-      setOpen((cur) => ((d.students || []).some((s) => s.uid === cur) ? cur : null));
+      setOpen((cur) => (d.students.some((s) => s.uid === cur) ? cur : null));
     } catch (e) {
       setError(e.message);
     }
+  }
+
+  /**
+   * One of a student's bills was changed. Take the server's own answer for
+   * that student and put it straight into their row, rather than reloading
+   * the whole tab: the row stays where it is, the student stays on the list
+   * for as long as they still owe, and only the fee that was settled leaves
+   * their bills.
+   */
+  function billChanged(uid, out) {
+    if (!out || !Array.isArray(out.bills)) {
+      load(); // something unexpected came back — fall back to a full refresh
+      return;
+    }
+    const unpaid = out.bills.filter((b) => !b.paid);
+    const owed = unpaid.reduce((n, b) => n + (Number(b.outstanding) || 0), 0);
+    setRows((cur) =>
+      Array.isArray(cur)
+        ? cur
+            .map((r) => (r.uid === uid ? { ...r, bills: unpaid, owed } : r))
+            .filter((r) => Array.isArray(r.bills) && r.bills.length > 0)
+        : cur
+    );
+    // Nothing left owing: the row is gone, so the open panel goes with it.
+    if (!unpaid.length) setOpen((cur) => (cur === uid ? null : cur));
   }
 
   // One reminder per parent, shown once on their portal.
@@ -56,8 +86,16 @@ export default function Outstanding() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (error) return <Notice kind="error">{error}</Notice>;
-  if (!rows) return <Loading what="Loading outstanding fees" />;
+  // With no list yet there is nothing to keep on screen; once it is there, a
+  // failed refresh is reported above it rather than wiping it out.
+  if (!rows) {
+    return (
+      <section className="form">
+        <h2>Outstanding</h2>
+        {error ? <Notice kind="error">{error}</Notice> : <Loading what="Loading outstanding fees" />}
+      </section>
+    );
+  }
 
   const total = rows.reduce((n, r) => n + r.owed, 0);
   const q = query.trim().toLowerCase();
@@ -73,6 +111,7 @@ export default function Outstanding() {
   return (
     <section className="form">
       <h2>Outstanding</h2>
+      {error && <Notice kind="error">{error}</Notice>}
       <p className="field-note">
         Every student who has not cleared all of their bills:{" "}
         <strong>{rows.length}</strong> student{rows.length === 1 ? "" : "s"} owing{" "}
@@ -137,7 +176,7 @@ export default function Outstanding() {
                   act={act}
                   onToggle={() => setOpen(open === r.uid ? null : r.uid)}
                   onRemind={() => remind([r.uid])}
-                  onSaved={load}
+                  onSaved={(out) => billChanged(r.uid, out)}
                 />
               ))}
             </tbody>
