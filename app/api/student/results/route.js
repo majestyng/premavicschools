@@ -32,9 +32,14 @@ export const POST = route(async (request) => {
     // This term's fees only: 1st term may be clear while 2nd term still owes.
     const lock = await resultLockFor(sid, session, term);
     if (lock.owed > 0) {
+      // Name every bill standing in the way, with what each one costs: this is
+      // the only place a parent is told what to clear before a result opens.
+      const list = lock.unpaid
+        .map((b) => `${b.name} ₦${b.amount.toLocaleString()}`)
+        .join(", ");
       throw new ApiError(
-        `The ${term} term result for ${session} is locked until that term's compulsory fees are paid in full: ` +
-          `₦${lock.owed.toLocaleString()} outstanding for ${lock.unpaid.join(", ")}. ` +
+        `The ${term} term result for ${session} is locked until that term's compulsory fees are paid in full. ` +
+          `Clear these first: ${list} — ₦${lock.owed.toLocaleString()} in total. ` +
           "Other terms are not affected, and optional fees never lock a result.",
         402
       );

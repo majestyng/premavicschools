@@ -2,9 +2,9 @@
 
 // Student & parent: school and other fees. Pay the bills you choose through
 // Paystack. School fees can be paid in parts (at least 70% first, the rest
-// later); other fees are paid in full. Each term unlocks separately: a
-// term's result can be checked once that term's compulsory fees are paid in
-// full. Optional fees (the school bus) never lock a result.
+// later); other fees are paid in full. This page shows the bills and their
+// status only — which of them have to be cleared before a term's result can
+// be checked is shown when that result is checked, never here.
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/firebase";
@@ -61,17 +61,6 @@ export default function StudentFees() {
     b.scope === "session"
       ? `Whole session, ${b.session}`
       : `${TERM_LABEL[b.term] || b.term}, ${b.session}`;
-  // One line per term whose compulsory fees must be cleared for its result.
-  // Optional fees (the school bus) never lock a result, so they are left out.
-  const lockedTerms = Object.entries(
-    unpaid
-      .filter((b) => !b.optional)
-      .reduce((acc, b) => {
-        const key = when(b);
-        acc[key] = (acc[key] || 0) + b.outstanding;
-        return acc;
-      }, {})
-  );
   const billById = Object.fromEntries(data.bills.map((b) => [b.id, b]));
   const chosenItems = () =>
     picked
@@ -120,23 +109,12 @@ export default function StudentFees() {
       ) : (
         <>
           <p className="field-note">
-            Outstanding: <strong>{naira(data.owed)}</strong>. Each term unlocks on its own: a
-            result can be checked once every compulsory fee for that term is paid in full, so
-            paying off one term does not wait on another. Optional fees (marked below) are your
-            choice and never lock a result. School fees can be paid in parts: at least{" "}
-            {Math.round(MIN_PART * 100)}% now, the rest later. Other fees are paid in full.
+            Outstanding: <strong>{naira(data.owed)}</strong>. School fees can be paid in parts:
+            at least {Math.round(MIN_PART * 100)}% now, the rest later. Other fees are paid in
+            full. Which fees have to be cleared before a result can be checked is shown when you
+            check it.
           </p>
 
-          {lockedTerms.length > 0 && (
-            <div className="notice notice-warn" role="status">
-              <strong>Results still locked (term fees not cleared 100%):</strong>
-              <ul className="notice-list">
-                {lockedTerms.map(([label, amount]) => (
-                  <li key={label}>{label} — {naira(amount)} outstanding</li>
-                ))}
-              </ul>
-            </div>
-          )}
           <div className="table-scroll">
             <table className="table">
               <thead>
