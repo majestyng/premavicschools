@@ -78,9 +78,10 @@ export default function AdminUser({ params }) {
   // The fee list: which sessions and terms this student actually has bills for,
   // and which of them the pickers are showing. A session fee applies to every
   // term of its session, so it stays in view whichever term is chosen.
-  const feeSessions = [...new Set((user.fees || []).map((b) => b.session).filter(Boolean))];
-  const feeTerms = TERM_ORDER.filter((t) => (user.fees || []).some((b) => b.term === t));
-  const shownFees = (user.fees || []).filter(
+  const fees = user?.fees || [];
+  const feeSessions = [...new Set(fees.map((b) => b.session).filter(Boolean))];
+  const feeTerms = TERM_ORDER.filter((t) => fees.some((b) => b.term === t));
+  const shownFees = fees.filter(
     (b) =>
       (feeSession === ALL || b.session === feeSession) &&
       (feeTerm === ALL || b.term === feeTerm || b.scope === "session")
@@ -313,8 +314,8 @@ export default function AdminUser({ params }) {
 
                     <p className="portal-count">
                       {feeNarrowed
-                        ? `Showing ${shownFees.length} of ${user.fees.length} bills`
-                        : `${user.fees.length} bill${user.fees.length === 1 ? "" : "s"}`}
+                        ? `Showing ${shownFees.length} of ${user.fees?.length || 0} bills`
+                        : `${user.fees?.length || 0} bill${(user.fees?.length || 0) === 1 ? "" : "s"}`}
                     </p>
 
                     {shownFees.length === 0 ? (
@@ -379,8 +380,8 @@ export default function AdminUser({ params }) {
                     </div>
                     )}
                     <p className="field-note">
-                      {feesOwed(user.fees) > 0
-                        ? <>Outstanding: <strong>₦{feesOwed(user.fees).toLocaleString()}</strong>{feeNarrowed ? <> (₦{feesOwed(shownFees).toLocaleString()} of it in this view)</> : null}. A term&rsquo;s result stays locked until that term&rsquo;s compulsory fees are paid in full; other terms are unaffected, and optional fees never lock a result.</>
+                      {feesOwed(user.fees || []) > 0
+                        ? <>Outstanding: <strong>₦{feesOwed(user.fees || []).toLocaleString()}</strong>{feeNarrowed ? <> (₦{feesOwed(shownFees).toLocaleString()} of it in this view)</> : null}. A term&rsquo;s result stays locked until that term&rsquo;s compulsory fees are paid in full; other terms are unaffected, and optional fees never lock a result.</>
                         : "All fees are paid."}{" "}
                       Use the buttons on a row to mark a bill paid, or to record what was
                       handed in at the office — school fees can be part paid.
