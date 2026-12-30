@@ -15,7 +15,7 @@ const naira = (n) => `₦${Number(n || 0).toLocaleString()}`;
 const TERM_LABEL = { "1st": "1st term", "2nd": "2nd term", "3rd": "3rd term" };
 const TERM_ORDER = ["1st", "2nd", "3rd"];
 const MIN_PART = 0.7; // school fees: at least 70% must be covered first
-const ALL = "all"; // both pickers start with everything in view
+const ALL = "all"; // the term picker can show every term of the chosen session
 
 // The smallest part payment the server will accept for this bill.
 function minPart(bill) {
@@ -28,9 +28,10 @@ export default function StudentFees() {
   const [picked, setPicked] = useState([]);
   const [amounts, setAmounts] = useState({});
   const [loadError, setLoadError] = useState("");
-  // Which session and term the list is showing. Both start on everything.
-  const [feeSession, setFeeSession] = useState(ALL);
-  const [feeTerm, setFeeTerm] = useState(ALL);
+  // Which session and term the list is showing. The session is always one
+  // concrete session; the term defaults to the latest term that has bills.
+  const [feeSession, setFeeSession] = useState(null);
+  const [feeTerm, setFeeTerm] = useState(null);
   const act = useAction();
 
   async function load() {
@@ -68,19 +69,33 @@ export default function StudentFees() {
       ? `Whole session, ${b.session}`
       : `${TERM_LABEL[b.term] || b.term}, ${b.session}`;
 
-  // The pickers: every session this child has bills for, and every term that
-  // appears among them. A session fee applies to every term of its session, so
-  // it stays in view whichever term is chosen.
-  const sessions = [...new Set(data.bills.map((b) => b.session).filter(Boolean))];
-  const terms = TERM_ORDER.filter((t) => data.bills.some((b) => b.term === t));
+  // The pickers: every session this child has bills for (latest first), and
+  // the terms that have bills in the chosen session. There is no "all
+  // sessions" choice: the latest session and its latest term are picked to
+  // start with. A session fee applies to every term of its session, so it
+  // stays in view whichever term is chosen.
+  const sessions = [...new Set(data.bills.map((b) => b.session).filter(Boolean))].sort(
+    (a, b) => String(b).localeCompare(String(a))
+  );
+  const session = feeSession && sessions.includes(feeSession) ? feeSession : sessions[0];
+  const terms = TERM_ORDER.filter((t) =>
+    data.bills.some((b) => b.session === session && b.term === t)
+  );
+  const latestTerm = [...terms].reverse()[0] || ALL;
+  const term =
+    feeTerm === null
+      ? latestTerm
+      : feeTerm === ALL || terms.includes(feeTerm)
+        ? feeTerm
+        : latestTerm;
   const shown = data.bills.filter(
     (b) =>
-      (feeSession === ALL || b.session === feeSession) &&
-      (feeTerm === ALL || b.term === feeTerm || b.scope === "session")
+      b.session === session &&
+      (term === ALL || b.term === term || b.scope === "session")
   );
   const shownUnpaid = shown.filter((b) => !b.paid);
   const shownOwed = shownUnpaid.reduce((n, b) => n + b.outstanding, 0);
-  const narrowed = feeSession !== ALL || feeTerm !== ALL;
+  const narrowed = shown.length < data.bills.length;
 
   const billById = Object.fromEntries(data.bills.map((b) => [b.id, b]));
   const chosenItems = () =>
@@ -156,10 +171,12 @@ export default function StudentFees() {
               <label htmlFor="fees-session">Session</label>
               <select
                 id="fees-session"
-                value={sessions.includes(feeSession) ? feeSession : ALL}
-                onChange={(e) => setFeeSession(e.target.value)}
+                value={session || ""}
+                onChange={(e) => {
+                  setFeeSession(e.target.value);
+                  setFeeTerm(null);
+                }}
               >
-                <option value={ALL}>All sessions</option>
                 {sessions.map((s) => (
                   <option key={s} value={s}>
                     {s}
@@ -171,7 +188,7 @@ export default function StudentFees() {
               <label htmlFor="fees-term">Term</label>
               <select
                 id="fees-term"
-                value={terms.includes(feeTerm) ? feeTerm : ALL}
+                value={term}
                 onChange={(e) => setFeeTerm(e.target.value)}
               >
                 <option value={ALL}>All terms</option>
@@ -191,11 +208,11 @@ export default function StudentFees() {
                 type="button"
                 className="btn btn-ghost btn-sm"
                 onClick={() => {
-                  setFeeSession(ALL);
-                  setFeeTerm(ALL);
+                  setFeeSession(null);
+                  setFeeTerm(null);
                 }}
               >
-                Show all fees
+                Show latest term
               </button>
             </Notice>
           ) : (

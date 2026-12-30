@@ -18,7 +18,7 @@ import { CLASSES, GRADUATED, MAX_SCORES, TERMS, caOf, classroomLabel, assignable
 import ClassroomPicker from "@/components/portal/ClassroomPicker";
 import { site } from "@/lib/site";
 
-const ALL = "all"; // both fee pickers start with everything in view
+const ALL = "all"; // the term picker can show every term of the chosen session
 const TERM_LABEL = { "1st": "1st term", "2nd": "2nd term", "3rd": "3rd term" };
 const TERM_ORDER = ["1st", "2nd", "3rd"];
 
@@ -28,9 +28,10 @@ export default function AdminUser({ params }) {
   const [user, setUser] = useState(null);
   const [loadError, setLoadError] = useState("");
   const [password, setPassword] = useState(null);
-  // Which session and term the "School and other fees" list is showing.
-  const [feeSession, setFeeSession] = useState(ALL);
-  const [feeTerm, setFeeTerm] = useState(ALL);
+  // Which session and term the "School and other fees" list is showing. The
+  // session always starts on the latest session with bills and its latest term.
+  const [feeSession, setFeeSession] = useState(null);
+  const [feeTerm, setFeeTerm] = useState(null);
   const act = useAction();
 
   async function load() {
@@ -76,19 +77,34 @@ export default function AdminUser({ params }) {
     : null;
   const sessions = assignableSessions();
   // The fee list: which sessions and terms this student actually has bills for,
-  // and which of them the pickers are showing. A session fee applies to every
-  // term of its session, so it stays in view whichever term is chosen.
+  // and which of them the pickers are showing. There is no "all sessions"
+  // choice: the latest session and its latest term are picked to start with.
+  // A session fee applies to every term of its session, so it stays in view
+  // whichever term is chosen.
   const fees = user?.fees || [];
-  const feeSessions = [...new Set(fees.map((b) => b.session).filter(Boolean))];
-  const feeTerms = TERM_ORDER.filter((t) => fees.some((b) => b.term === t));
+  const feeSessions = [...new Set(fees.map((b) => b.session).filter(Boolean))].sort(
+    (a, b) => String(b).localeCompare(String(a))
+  );
+  const activeFeeSession =
+    feeSession && feeSessions.includes(feeSession) ? feeSession : feeSessions[0];
+  const feeTerms = TERM_ORDER.filter((t) =>
+    fees.some((b) => b.session === activeFeeSession && b.term === t)
+  );
+  const latestFeeTerm = [...feeTerms].reverse()[0] || ALL;
+  const activeFeeTerm =
+    feeTerm === null
+      ? latestFeeTerm
+      : feeTerm === ALL || feeTerms.includes(feeTerm)
+        ? feeTerm
+        : latestFeeTerm;
   const shownFees = fees.filter(
     (b) =>
-      (feeSession === ALL || b.session === feeSession) &&
-      (feeTerm === ALL || b.term === feeTerm || b.scope === "session")
+      b.session === activeFeeSession &&
+      (activeFeeTerm === ALL || b.term === activeFeeTerm || b.scope === "session")
   );
   const feesOwed = (bills) =>
     bills.filter((b) => !b.paid).reduce((n, b) => n + (b.outstanding ?? b.amount), 0);
-  const feeNarrowed = feeSession !== ALL || feeTerm !== ALL;
+  const feeNarrowed = shownFees.length < fees.length;
   const title = user
     ? (isStudent ? user.student?.bio?.fullName : user.name) || user.email
     : "Loading…";
@@ -284,10 +300,12 @@ export default function AdminUser({ params }) {
                         <label htmlFor="admin-fee-session">Session</label>
                         <select
                           id="admin-fee-session"
-                          value={feeSessions.includes(feeSession) ? feeSession : ALL}
-                          onChange={(e) => setFeeSession(e.target.value)}
+                          value={activeFeeSession || ""}
+                          onChange={(e) => {
+                            setFeeSession(e.target.value);
+                            setFeeTerm(null);
+                          }}
                         >
-                          <option value={ALL}>All sessions</option>
                           {feeSessions.map((s) => (
                             <option key={s} value={s}>
                               {s}
@@ -299,7 +317,7 @@ export default function AdminUser({ params }) {
                         <label htmlFor="admin-fee-term">Term</label>
                         <select
                           id="admin-fee-term"
-                          value={feeTerms.includes(feeTerm) ? feeTerm : ALL}
+                          value={activeFeeTerm}
                           onChange={(e) => setFeeTerm(e.target.value)}
                         >
                           <option value={ALL}>All terms</option>
@@ -314,8 +332,8 @@ export default function AdminUser({ params }) {
 
                     <p className="portal-count">
                       {feeNarrowed
-                        ? `Showing ${shownFees.length} of ${user.fees?.length || 0} bills`
-                        : `${user.fees?.length || 0} bill${(user.fees?.length || 0) === 1 ? "" : "s"}`}
+                        ? `Showing ${shownFees.length} of ${fees.length} bills`
+                        : `${fees.length} bill${fees.length === 1 ? "" : "s"}`}
                     </p>
 
                     {shownFees.length === 0 ? (
@@ -325,11 +343,11 @@ export default function AdminUser({ params }) {
                           type="button"
                           className="btn btn-ghost btn-sm"
                           onClick={() => {
-                            setFeeSession(ALL);
-                            setFeeTerm(ALL);
+                            setFeeSession(null);
+                            setFeeTerm(null);
                           }}
                         >
-                          Show all fees
+                          Show latest term
                         </button>
                       </Notice>
                     ) : (
@@ -380,8 +398,8 @@ export default function AdminUser({ params }) {
                     </div>
                     )}
                     <p className="field-note">
-                      {feesOwed(user.fees || []) > 0
-                        ? <>Outstanding: <strong>₦{feesOwed(user.fees || []).toLocaleString()}</strong>{feeNarrowed ? <> (₦{feesOwed(shownFees).toLocaleString()} of it in this view)</> : null}. A term&rsquo;s result stays locked until that term&rsquo;s compulsory fees are paid in full; other terms are unaffected, and optional fees never lock a result.</>
+                      {feesOwed(fees) > 0
+                        ? <>Outstanding: <strong>₦{feesOwed(fees).toLocaleString()}</strong>{feeNarrowed ? <> (₦{feesOwed(shownFees).toLocaleString()} of it in this view)</> : null}. A term&rsquo;s result stays locked until that term&rsquo;s compulsory fees are paid in full; other terms are unaffected, and optional fees never lock a result.</>
                         : "All fees are paid."}{" "}
                       Use the buttons on a row to mark a bill paid, or to record what was
                       handed in at the office — school fees can be part paid.
