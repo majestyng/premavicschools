@@ -1,9 +1,9 @@
 "use client";
 
-// Administrator: school fees and other fees. Choose the session and the term,
-// and the tab lists one row per fee — delete it, or edit it class by class:
-// campus first, then the class and the price set for it there. Add a new fee,
-// or reapply last term's fees to the next one.
+// Administrator: school fees and other fees. Choose the session, then a term —
+// or the whole session — and the tab lists one row per fee: delete it, or edit
+// it class by class: campus first, then the class and the price set for it
+// there. Add a new fee, or reapply last term's fees to the next one.
 
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/firebase";
@@ -24,6 +24,9 @@ const ALL_CLASSES = "All classes";
 const ALL_CAMPUSES = "all";
 const naira = (n) => `₦${Number(n || 0).toLocaleString()}`;
 const termLabel = (id) => TERMS.find((t) => t.id === id)?.label || id;
+// The Term picker's last option: fees charged once for the whole session
+// (the PTA levy) rather than per term.
+const WHOLE_SESSION = "session";
 
 export default function FeesAdmin() {
   const [report, setReport] = useState(null);
@@ -47,13 +50,17 @@ export default function FeesAdmin() {
 
   // One row per named fee. Its prices live on separate records — one per class
   // and campus — and are edited from the row. A session-wide fee (the PTA
-  // levy) belongs to no single term, so it shows with every term.
+  // levy) belongs to no single term: it shows with every term, and gets a
+  // view of its own under "Whole session".
+  const sessionView = term === WHOLE_SESSION;
   const groups = useMemo(() => {
     if (!report) return [];
     const byName = new Map();
     for (const item of report.items) {
       if (item.session !== session) continue;
-      if (item.scope !== "session" && item.term !== term) continue;
+      if (sessionView ? item.scope !== "session" : item.scope !== "session" && item.term !== term) {
+        continue;
+      }
       if (!byName.has(item.name)) {
         byName.set(item.name, {
           name: item.name,
@@ -90,29 +97,50 @@ export default function FeesAdmin() {
           <label htmlFor="fees-term">Term</label>
           <select id="fees-term" value={term} onChange={(e) => { setTerm(e.target.value); setOpen(null); }}>
             {TERMS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+            <option value={WHOLE_SESSION}>Whole session</option>
           </select>
         </div>
       </div>
 
       <ReapplyFees sessions={sessions} onDone={load} />
 
-      <FeeForm key={`${session}-${term}`} session={session} term={term} onSaved={load} />
+      <FeeForm
+        key={`${session}-${term}`}
+        session={session}
+        term={sessionView ? TERMS[0].id : term}
+        sessionOnly={sessionView}
+        onSaved={load}
+      />
 
       <section className="panel">
-        <h2>Fees for {termLabel(term)}, {session}</h2>
+        <h2>
+          {sessionView
+            ? `Fees for the whole ${session} session`
+            : `Fees for ${termLabel(term)}, ${session}`}
+        </h2>
         {groups.length === 0 ? (
           <Notice>
-            No fees for {termLabel(term)}, {session} yet. Add them above, or reapply them from
-            another term.
+            {sessionView
+              ? `No fees set for the whole of ${session} yet. Add them above, or reapply them from another term.`
+              : `No fees for ${termLabel(term)}, ${session} yet. Add them above, or reapply them from another term.`}
           </Notice>
         ) : (
           <>
-            {groups.some((g) => g.scope === "session") && (
+            {sessionView ? (
               <p className="field-note">
-                Fees marked <strong>Once per session</strong> (the PTA levy) are charged once for
-                the whole session rather than per term, so they are listed with every term and
-                count towards each of them. Everything else here belongs to {termLabel(term)} only.
+                Everything here is charged <strong>once for the whole session</strong> rather than
+                per term, so it counts towards every term of {session} and is listed with each of
+                them. Choose a term above to see what belongs to that term alone.
               </p>
+            ) : (
+              groups.some((g) => g.scope === "session") && (
+                <p className="field-note">
+                  Fees marked <strong>Once per session</strong> (the PTA levy) are charged once for
+                  the whole session rather than per term, so they are listed with every term and
+                  count towards each of them. Everything else here belongs to {termLabel(term)}{" "}
+                  only. Use <strong>Whole session</strong> above to see only the session-wide fees.
+                </p>
+              )
             )}
             <div className="table-scroll">
               <table className="table">
@@ -505,10 +533,12 @@ function FeeEditor({ group, session, term, onChanged }) {
   );
 }
 
-function FeeForm({ session, term, onSaved }) {
+// Add one fee. In the "Whole session" view it can only add a session-wide fee
+// (no term of its own); otherwise the admin chooses the charge in "Charged".
+function FeeForm({ session, term, sessionOnly = false, onSaved }) {
   const [kind, setKind] = useState("school");
   const [cls, setCls] = useState("All classes");
-  const [scope, setScope] = useState("term");
+  const [scope, setScope] = useState(sessionOnly ? "session" : "term");
   const [optional, setOptional] = useState("compulsory");
   const act = useAction();
 
@@ -570,13 +600,15 @@ function FeeForm({ session, term, onSaved }) {
       </div>
 
       <div className="form-row">
-        <div className="field">
-          <label htmlFor="fee-scope">Charged</label>
-          <select id="fee-scope" value={scope} onChange={(e) => setScope(e.target.value)}>
-            <option value="term">Every term</option>
-            <option value="session">Once for the whole session</option>
-          </select>
-        </div>
+        {!sessionOnly && (
+          <div className="field">
+            <label htmlFor="fee-scope">Charged</label>
+            <select id="fee-scope" value={scope} onChange={(e) => setScope(e.target.value)}>
+              <option value="term">Every term</option>
+              <option value="session">Once for the whole session</option>
+            </select>
+          </div>
+        )}
         <div className="field">
           <label htmlFor="fee-optional">Results</label>
           <select id="fee-optional" value={optional} onChange={(e) => setOptional(e.target.value)}>

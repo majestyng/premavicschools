@@ -103,7 +103,9 @@ export default function Outstanding() {
                   key={r.uid}
                   row={r}
                   open={open === r.uid}
+                  act={act}
                   onToggle={() => setOpen(open === r.uid ? null : r.uid)}
+                  onRemind={() => remind([r.uid])}
                 />
               ))}
             </tbody>
@@ -114,8 +116,11 @@ export default function Outstanding() {
   );
 }
 
-function OutstandingRow({ row, open, onToggle }) {
-  const terms = [...new Set(row.bills.map(when))];
+// act and onRemind come from the parent: this row only reports on one
+// student, but can nudge that parent from here too.
+function OutstandingRow({ row, open, onToggle, act, onRemind }) {
+  const bills = Array.isArray(row.bills) ? row.bills : [];
+  const terms = [...new Set(bills.map(when))];
 
   return (
     <>
@@ -137,7 +142,7 @@ function OutstandingRow({ row, open, onToggle }) {
         </td>
         <td className="cell-email">{row.email || "–"}</td>
         <td>
-          {row.bills.length} bill{row.bills.length === 1 ? "" : "s"} · {terms.join(", ")}
+          {bills.length} bill{bills.length === 1 ? "" : "s"} · {terms.join(", ")}
         </td>
         <td><strong>{naira(row.owed)}</strong></td>
         <td className="row-link-toggle">
@@ -160,7 +165,7 @@ function OutstandingRow({ row, open, onToggle }) {
                   type="button"
                   className="btn btn-outline btn-sm"
                   disabled={act.busy}
-                  onClick={() => remind([row.uid])}
+                  onClick={onRemind}
                 >
                   Remind {row.name || "this parent"}
                 </button>
@@ -180,7 +185,7 @@ function OutstandingRow({ row, open, onToggle }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {row.bills.map((b) => (
+                    {bills.map((b) => (
                       <tr key={b.id}>
                         <td>
                           {b.name}
