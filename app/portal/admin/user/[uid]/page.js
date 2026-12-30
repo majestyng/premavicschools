@@ -270,7 +270,10 @@ export default function AdminUser({ params }) {
                         <tbody>
                           {user.fees.map((b) => (
                             <tr key={`${b.id}`}>
-                              <td>{b.name}</td>
+                              <td>
+                                {b.name}
+                                {b.optional && <span className="fee-tag">Optional</span>}
+                              </td>
                               <td>{b.session}</td>
                               <td>₦{b.amount.toLocaleString()}</td>
                               <td>
@@ -291,7 +294,7 @@ export default function AdminUser({ params }) {
                     </div>
                     <p className="field-note">
                       {user.fees.some((b) => !b.paid)
-                        ? <>Outstanding: <strong>₦{user.fees.filter((b) => !b.paid).reduce((n, b) => n + (b.outstanding ?? b.amount), 0).toLocaleString()}</strong>. A term&rsquo;s result stays locked until that term&rsquo;s fees are paid in full; other terms are unaffected.</>
+                        ? <>Outstanding: <strong>₦{user.fees.filter((b) => !b.paid).reduce((n, b) => n + (b.outstanding ?? b.amount), 0).toLocaleString()}</strong>. A term&rsquo;s result stays locked until that term&rsquo;s compulsory fees are paid in full; other terms are unaffected, and optional fees never lock a result.</>
                         : "All fees are paid."}
                     </p>
                   </>

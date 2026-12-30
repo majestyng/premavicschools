@@ -82,7 +82,8 @@ export const GET = route(async (request, { params }) => {
     out.results = results;
     out.headSignature = await headSignature();
     out.passport = await passportFor(uid);
-    out.fees = await billsForStudent(uid);
+    // The admin page draws a table of bills, so hand it the list itself.
+    out.fees = (await billsForStudent(uid)).bills;
 
     const pins = (await read("pins")) || {};
     out.pins = Object.entries(pins)

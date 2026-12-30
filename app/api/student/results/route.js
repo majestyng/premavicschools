@@ -33,9 +33,9 @@ export const POST = route(async (request) => {
     const lock = await resultLockFor(sid, session, term);
     if (lock.owed > 0) {
       throw new ApiError(
-        `The ${term} term result for ${session} is locked until that term's fees are paid in full: ` +
+        `The ${term} term result for ${session} is locked until that term's compulsory fees are paid in full: ` +
           `₦${lock.owed.toLocaleString()} outstanding for ${lock.unpaid.join(", ")}. ` +
-          "Other terms are not affected.",
+          "Other terms are not affected, and optional fees never lock a result.",
         402
       );
     }

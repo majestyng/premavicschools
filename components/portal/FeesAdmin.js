@@ -45,7 +45,12 @@ export default function FeesAdmin() {
   const sessions = sessionOptions(2026);
 
   const shown = useMemo(
-    () => (report ? report.items.filter((i) => i.session === session && i.term === term) : []),
+    () =>
+      report
+        ? report.items.filter(
+            (i) => i.session === session && (i.scope === "session" || i.term === term)
+          )
+        : [],
     [report, session, term]
   );
 
@@ -80,6 +85,8 @@ export default function FeesAdmin() {
       </div>
 
       <ReapplyFees sessions={sessions} onDone={load} />
+
+      <ScheduleLoader onDone={load} />
 
       <FeeForm key={`${session}-${term}`} session={session} term={term} onSaved={load} />
 
@@ -122,7 +129,7 @@ export default function FeesAdmin() {
 
               {item && (
                 <div className="event-day-panel" style={{ textAlign: "left", margin: "1.5rem 0 0" }}>
-                  <h3>{item.name} · {termLabel(item.term)}, {item.session}</h3>
+                  <h3>{item.name} · {item.scope === "session" ? "Whole session" : termLabel(item.term)}, {item.session}</h3>
                   <div className="split">
                     <div>
                       <h4>Paid ({item.paid.length})</h4>
@@ -150,7 +157,7 @@ export default function FeesAdmin() {
           <p className="field-note">
             Send a reminder to one parent or to everyone here. Reminders appear on the
             parent&rsquo;s portal. A term&rsquo;s result stays locked until that term&rsquo;s
-            bills are paid in full.
+            compulsory bills are paid in full; optional bills never lock a result.
           </p>
           {report.defaulters.length === 0 ? (
             <Notice kind="success">Nobody has an outstanding payment.</Notice>
@@ -270,6 +277,59 @@ function ReapplyFees({ sessions, onDone }) {
   );
 }
 
+// One click loads the school's published price list for the session: every
+// class at both campuses, with the optional fees marked. Fees already set are
+// skipped, so pressing it again changes nothing.
+function ScheduleLoader({ onDone }) {
+  const [result, setResult] = useState("");
+  const act = useAction();
+
+  async function loadFees() {
+    const again = result ? " Anything already set is left alone." : "";
+    if (
+      !confirm(
+        "Add every fee for 2nd term, 2026/2027 — both campuses, every class — at the school's published prices?" +
+          again
+      )
+    ) {
+      return;
+    }
+    setResult("");
+    const out = await act.run(() => api("/api/admin/fees/schedule", { method: "POST" }));
+    if (out) {
+      setResult(
+        `${out.created} ${out.created === 1 ? "fee" : "fees"} added for ${out.label}` +
+          (out.skipped ? `, ${out.skipped} already set and left alone` : "") +
+          ". Check the prices below and change any that differ."
+      );
+      onDone();
+    }
+  }
+
+  return (
+    <form
+      className="form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        loadFees();
+      }}
+      noValidate
+    >
+      <h2>Load the fee price list</h2>
+      <p className="field-note">
+        Adds every fee for 2nd term, 2026/2027 at both campuses: school fees, exam, afternoon
+        lesson, career day, chess, PTA and the school bus (marked optional), at the school&rsquo;s
+        published prices. Fees already set are left alone, so it is safe to press again.
+      </p>
+      {act.error && <p className="form-status" data-state="error" role="alert">{act.error}</p>}
+      {result && <p className="form-status" data-state="success" role="status">{result}</p>}
+      <button type="submit" className="btn btn-primary" disabled={act.busy}>
+        {act.busy ? "Adding fees…" : "Load 2nd term, 2026/2027 fees"}
+      </button>
+    </form>
+  );
+}
+
 function FeeRow({ item, onChanged, onOpen }) {
   const [editing, setEditing] = useState(false);
   const [amount, setAmount] = useState(item.amount);
@@ -292,8 +352,17 @@ function FeeRow({ item, onChanged, onOpen }) {
 
   return (
     <tr>
-      <td>{item.name}</td>
-      <td>{item.kind === "school" ? "School fees" : "Other"}</td>
+      <td>
+        {item.name}
+        {item.optional && <span className="fee-tag">Optional</span>}
+      </td>
+      <td>
+        {item.kind === "school" ? "School fees" : "Other"}
+        <div className="cell-email">
+          {item.scope === "session" ? "Once per session" : termLabel(item.term)}
+          {item.optional ? " · does not lock" : ""}
+        </div>
+      </td>
       <td>{item.class}</td>
       <td>{item.campus === "all" ? "All campuses" : site.campuses.find((c) => c.id === item.campus)?.state}</td>
       <td>
@@ -332,6 +401,8 @@ function FeeRow({ item, onChanged, onOpen }) {
 function FeeForm({ session, term, onSaved }) {
   const [kind, setKind] = useState("school");
   const [cls, setCls] = useState("All classes");
+  const [scope, setScope] = useState("term");
+  const [optional, setOptional] = useState("compulsory");
   const act = useAction();
 
   async function onSubmit(e) {
@@ -350,6 +421,8 @@ function FeeForm({ session, term, onSaved }) {
             campus: f.campus,
             session,
             term,
+            scope,
+            optional: optional === "optional",
           },
         }),
       "Fee saved."
@@ -358,16 +431,21 @@ function FeeForm({ session, term, onSaved }) {
       form.reset();
       setKind("school");
       setCls("All classes");
+      setScope("term");
+      setOptional("compulsory");
       onSaved();
     }
   }
 
   return (
     <form className="form" onSubmit={onSubmit} noValidate>
-      <h2>Add a fee for {termLabel(term)}, {session}</h2>
+      <h2>
+        Add a fee for {scope === "session" ? `the whole ${session} session` : `${termLabel(term)}, ${session}`}
+      </h2>
       <p className="field-note">
         School fees can be set per class, or for all classes. Other fees can be named anything
-        (uniform, swimming, a trip). Parents pay them on their portal.
+        (uniform, swimming, a trip). Parents pay them on their portal. An optional fee never
+        blocks a parent from checking a result.
       </p>
 
       <div className="form-row">
@@ -381,6 +459,23 @@ function FeeForm({ session, term, onSaved }) {
         <div className="field">
           <label htmlFor="fee-name">Name {kind === "school" && <span className="hint">(blank = School fees)</span>}</label>
           <input id="fee-name" name="name" type="text" placeholder={kind === "school" ? "School fees" : "e.g. Uniform, swimming"} maxLength={80} />
+        </div>
+      </div>
+
+      <div className="form-row">
+        <div className="field">
+          <label htmlFor="fee-scope">Charged</label>
+          <select id="fee-scope" value={scope} onChange={(e) => setScope(e.target.value)}>
+            <option value="term">Every term</option>
+            <option value="session">Once for the whole session</option>
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="fee-optional">Results</label>
+          <select id="fee-optional" value={optional} onChange={(e) => setOptional(e.target.value)}>
+            <option value="compulsory">Compulsory — unpaid locks the result</option>
+            <option value="optional">Optional — never locks the result</option>
+          </select>
         </div>
       </div>
 

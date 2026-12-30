@@ -12,6 +12,9 @@ import { site } from "@/lib/site";
 
 const naira = (n) => `₦${Number(n || 0).toLocaleString()}`;
 const TERM_LABEL = { "1st": "1st term", "2nd": "2nd term", "3rd": "3rd term" };
+// A session fee (PTA) has no term of its own; it shows as a whole session.
+const when = (b) =>
+  b.scope === "session" ? "Whole session" : TERM_LABEL[b.term] || b.term || "—";
 
 export default function Outstanding() {
   const [rows, setRows] = useState(null);
@@ -87,7 +90,7 @@ export default function Outstanding() {
 }
 
 function OutstandingRow({ row, open, onToggle }) {
-  const terms = [...new Set(row.bills.map((b) => TERM_LABEL[b.term] || b.term))];
+  const terms = [...new Set(row.bills.map(when))];
 
   return (
     <>
@@ -124,7 +127,8 @@ function OutstandingRow({ row, open, onToggle }) {
             <div className="outstanding-detail">
               <p className="field-note">
                 Unpaid bills for {row.name || row.email}. A term&rsquo;s result stays locked
-                until that term&rsquo;s bills are paid in full.
+                until that term&rsquo;s compulsory bills are paid in full; optional bills never
+                lock a result.
               </p>
               <div className="table-scroll">
                 <table className="table table-inner">
@@ -143,9 +147,12 @@ function OutstandingRow({ row, open, onToggle }) {
                   <tbody>
                     {row.bills.map((b) => (
                       <tr key={b.id}>
-                        <td>{b.name}</td>
+                        <td>
+                          {b.name}
+                          {b.optional && <span className="fee-tag">Optional</span>}
+                        </td>
                         <td>{b.kind === "school" ? "School fees" : "Other"}</td>
-                        <td>{TERM_LABEL[b.term] || b.term}</td>
+                        <td>{when(b)}</td>
                         <td>{b.session}</td>
                         <td>{b.class}</td>
                         <td>{naira(b.amount)}</td>

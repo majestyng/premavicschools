@@ -1106,6 +1106,13 @@ p { margin: 0; text-wrap: pretty; }
 .table tfoot td { background: var(--paper); font-weight: 700; border-top: 2px solid var(--line); border-bottom: 0; }
 .table .pill { font-size: 0.6875rem; padding: 0.1rem 0.45rem; }
 .cell-email { word-break: break-all; }
+/* Optional fees (the school bus) are marked so parents know they never lock a result. */
+.fee-tag {
+  display: inline-block; margin-left: 0.4rem; padding: 0.05rem 0.4rem;
+  font-size: 0.625rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--muted, #5b6472);
+  vertical-align: middle; white-space: nowrap;
+}
 
 /* The result itself stays a shade larger and keeps its normal headers: it is
    read, not scanned, and pupils view it on phones. */

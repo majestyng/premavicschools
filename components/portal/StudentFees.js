@@ -3,7 +3,8 @@
 // Student & parent: school and other fees. Pay the bills you choose through
 // Paystack. School fees can be paid in parts (at least 70% first, the rest
 // later); other fees are paid in full. Each term unlocks separately: a
-// term's result can be checked once that term's fees are paid in full.
+// term's result can be checked once that term's compulsory fees are paid in
+// full. Optional fees (the school bus) never lock a result.
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/firebase";
@@ -55,13 +56,21 @@ export default function StudentFees() {
   if (!data) return <section className="panel"><Loading what="Checking your fees" /></section>;
 
   const unpaid = data.bills.filter((b) => !b.paid);
-  // One line per term whose result stays locked until its fees are cleared.
+  // Session fees (PTA) belong to no single term: they show as a whole session.
+  const when = (b) =>
+    b.scope === "session"
+      ? `Whole session, ${b.session}`
+      : `${TERM_LABEL[b.term] || b.term}, ${b.session}`;
+  // One line per term whose compulsory fees must be cleared for its result.
+  // Optional fees (the school bus) never lock a result, so they are left out.
   const lockedTerms = Object.entries(
-    unpaid.reduce((acc, b) => {
-      const key = `${TERM_LABEL[b.term] || b.term}, ${b.session}`;
-      acc[key] = (acc[key] || 0) + b.outstanding;
-      return acc;
-    }, {})
+    unpaid
+      .filter((b) => !b.optional)
+      .reduce((acc, b) => {
+        const key = when(b);
+        acc[key] = (acc[key] || 0) + b.outstanding;
+        return acc;
+      }, {})
   );
   const billById = Object.fromEntries(data.bills.map((b) => [b.id, b]));
   const chosenItems = () =>
@@ -112,8 +121,9 @@ export default function StudentFees() {
         <>
           <p className="field-note">
             Outstanding: <strong>{naira(data.owed)}</strong>. Each term unlocks on its own: a
-            result can be checked once every fee for that term is paid in full, so paying off one
-            term does not wait on another. School fees can be paid in parts: at least{" "}
+            result can be checked once every compulsory fee for that term is paid in full, so
+            paying off one term does not wait on another. Optional fees (marked below) are your
+            choice and never lock a result. School fees can be paid in parts: at least{" "}
             {Math.round(MIN_PART * 100)}% now, the rest later. Other fees are paid in full.
           </p>
 
@@ -153,6 +163,7 @@ export default function StudentFees() {
                     </td>
                     <td>
                       {b.name}
+                      {b.optional && <span className="fee-tag">Optional</span>}
                       {!b.paid && picked.includes(b.id) && b.kind === "school" && b.outstanding > 0 && (
                         <div className="fee-part">
                           <label htmlFor={`part-${b.id}`}>Paying now</label>
@@ -175,7 +186,7 @@ export default function StudentFees() {
                         </div>
                       )}
                     </td>
-                    <td>{TERM_LABEL[b.term] || b.term}, {b.session}</td>
+                    <td>{when(b)}</td>
                     <td>{naira(b.amount)}</td>
                     <td>
                       {b.paid ? (

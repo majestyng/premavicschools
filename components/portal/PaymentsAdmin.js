@@ -48,7 +48,12 @@ export default function PaymentsAdmin() {
   }, [students, query]);
 
   const bills = useMemo(
-    () => (data ? data.bills.filter((b) => b.session === session && b.term === term) : []),
+    () =>
+      data
+        ? data.bills.filter(
+            (b) => b.session === session && (b.scope === "session" || b.term === term)
+          )
+        : [],
     [data, session, term]
   );
 
@@ -143,7 +148,10 @@ export default function PaymentsAdmin() {
                   <tbody>
                     {bills.map((b) => (
                       <tr key={b.id}>
-                        <td>{b.name}</td>
+                        <td>
+                          {b.name}
+                          {b.optional && <span className="fee-tag">Optional</span>}
+                        </td>
                         <td>{b.kind === "school" ? "School fees" : "Other"}</td>
                         <td>{b.class}</td>
                         <td>{naira(b.amount)}</td>

@@ -1,6 +1,7 @@
 // /api/admin/fees
 //   GET   -> { items, defaulters }   every fee, who has paid, who has not, and who owes
-//   POST  -> { name, amount, kind:"school"|"other", class, campus, session, term }
+//   POST  -> { name, amount, kind:"school"|"other", class, campus, session,
+//              term, scope:"term"|"session", optional:bool }
 
 import { route, body, ok, callerWithRole, ApiError } from "@/lib/server/api";
 import { adminDb } from "@/lib/server/firebase-admin";
@@ -32,11 +33,25 @@ export const POST = route(async (request) => {
   if (!assignableSessions().includes(session)) {
     throw new ApiError("Choose this session or the next one.", 400);
   }
-  const term = data.term || "1st";
-  if (!isTerm(term)) throw new ApiError("Choose 1st, 2nd or 3rd term.", 400);
+  // A session fee is charged once for the whole session and so has no term.
+  const scope = item.scope || "term";
+  let term = null;
+  if (scope === "term") {
+    term = data.term || "1st";
+    if (!isTerm(term)) throw new ApiError("Choose 1st, 2nd or 3rd term.", 400);
+  }
 
   const ref = adminDb().ref("fees").push();
-  const value = { ...item, class: cls, campus, session, term, createdAt: Date.now(), createdBy: admin.email };
+  const value = {
+    ...item,
+    class: cls,
+    campus,
+    session,
+    scope,
+    term,
+    createdAt: Date.now(),
+    createdBy: admin.email,
+  };
   await ref.set(value);
   await audit(admin.email, "fee-created", { id: ref.key, ...value });
   return ok({ id: ref.key });
