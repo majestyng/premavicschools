@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/firebase";
-import { Loading, Notice } from "@/components/portal/PortalShell";
+import { useAction, Loading, Notice } from "@/components/portal/PortalShell";
 import { site } from "@/lib/site";
 
 const naira = (n) => `₦${Number(n || 0).toLocaleString()}`;
@@ -20,6 +20,8 @@ export default function Outstanding() {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState("");
   const [open, setOpen] = useState(null); // uid of the student whose bills are shown
+  const [sent, setSent] = useState("");
+  const act = useAction();
 
   async function load() {
     setError("");
@@ -29,6 +31,19 @@ export default function Outstanding() {
       setOpen((cur) => ((d.students || []).some((s) => s.uid === cur) ? cur : null));
     } catch (e) {
       setError(e.message);
+    }
+  }
+
+  // One reminder per parent, shown once on their portal.
+  async function remind(uids) {
+    setSent("");
+    const out = await act.run(() =>
+      api("/api/admin/fees/remind", { method: "POST", body: uids ? { uids } : {} })
+    );
+    if (out) {
+      setSent(
+        `Reminder sent to ${out.sent} ${out.sent === 1 ? "parent" : "parents"}. It shows on their portal.`
+      );
     }
   }
 
@@ -56,7 +71,17 @@ export default function Outstanding() {
         <button type="button" className="btn btn-ghost btn-sm" onClick={load}>
           Refresh
         </button>
+        <button
+          type="button"
+          className="btn btn-outline btn-sm"
+          disabled={act.busy || rows.length === 0}
+          onClick={() => remind(null)}
+        >
+          {act.busy ? "Sending…" : `Remind all ${rows.length}`}
+        </button>
       </div>
+      {act.error && <Notice kind="error">{act.error}</Notice>}
+      {sent && <p className="form-status" data-state="success" role="status">{sent}</p>}
 
       {rows.length === 0 ? (
         <Notice kind="success">Every student has cleared their bills.</Notice>
@@ -130,6 +155,16 @@ function OutstandingRow({ row, open, onToggle }) {
                 until that term&rsquo;s compulsory bills are paid in full; optional bills never
                 lock a result.
               </p>
+              <div className="panel-actions">
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  disabled={act.busy}
+                  onClick={() => remind([row.uid])}
+                >
+                  Remind {row.name || "this parent"}
+                </button>
+              </div>
               <div className="table-scroll">
                 <table className="table table-inner">
                   <thead>

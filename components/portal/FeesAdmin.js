@@ -1,8 +1,9 @@
 "use client";
 
-// Administrator: school fees and other fees, set for each term. Set any price,
-// name any other fee, reapply last term's fees to the next term, see who has
-// paid and who has not, and remind parents who owe money.
+// Administrator: school fees and other fees. Choose the session and the term,
+// and the tab lists one row per fee — delete it, or edit it class by class:
+// campus first, then the class and the price set for it there. Add a new fee,
+// or reapply last term's fees to the next one.
 
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/firebase";
@@ -18,18 +19,18 @@ import {
 import { site } from "@/lib/site";
 
 const teachable = CLASSES.filter((c) => c !== GRADUATED);
+// The server keeps these in lib/server/fees, which a client file cannot import.
+const ALL_CLASSES = "All classes";
+const ALL_CAMPUSES = "all";
 const naira = (n) => `₦${Number(n || 0).toLocaleString()}`;
 const termLabel = (id) => TERMS.find((t) => t.id === id)?.label || id;
 
 export default function FeesAdmin() {
   const [report, setReport] = useState(null);
   const [error, setError] = useState("");
-  const [view, setView] = useState("items"); // items | defaulters
   const [session, setSession] = useState(currentSession());
   const [term, setTerm] = useState(TERMS[0].id);
-  const [selected, setSelected] = useState(null);
-  const [sent, setSent] = useState("");
-  const act = useAction();
+  const [open, setOpen] = useState(null); // the fee whose prices are being edited
 
   async function load() {
     try {
@@ -44,41 +45,50 @@ export default function FeesAdmin() {
 
   const sessions = sessionOptions(2026);
 
-  const shown = useMemo(
-    () =>
-      report
-        ? report.items.filter(
-            (i) => i.session === session && (i.scope === "session" || i.term === term)
-          )
-        : [],
-    [report, session, term]
-  );
+  // One row per named fee. Its prices live on separate records — one per class
+  // and campus — and are edited from the row. A session-wide fee (the PTA
+  // levy) belongs to no single term, so it shows with every term.
+  const groups = useMemo(() => {
+    if (!report) return [];
+    const byName = new Map();
+    for (const item of report.items) {
+      if (item.session !== session) continue;
+      if (item.scope !== "session" && item.term !== term) continue;
+      if (!byName.has(item.name)) {
+        byName.set(item.name, {
+          name: item.name,
+          kind: item.kind,
+          scope: item.scope,
+          optional: item.optional,
+          items: [],
+        });
+      }
+      byName.get(item.name).items.push(item);
+    }
+    return [...byName.values()]
+      .map((g) => ({
+        ...g,
+        paid: g.items.reduce((n, i) => n + i.paid.length, 0),
+        unpaid: g.items.reduce((n, i) => n + i.unpaid.length, 0),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [report, session, term]);
 
   if (error) return <Notice kind="error">{error}</Notice>;
   if (!report) return <Loading what="Loading fees" />;
-
-  const item = shown.find((i) => i.id === selected) || null;
-
-  async function remind(uids) {
-    setSent("");
-    const out = await act.run(() =>
-      api("/api/admin/fees/remind", { method: "POST", body: uids ? { uids } : {} })
-    );
-    if (out) setSent(`Reminder sent to ${out.sent} ${out.sent === 1 ? "parent" : "parents"}. It shows on their portal.`);
-  }
 
   return (
     <>
       <div className="form-row portal-termpick">
         <div className="field">
           <label htmlFor="fees-session">Session</label>
-          <select id="fees-session" value={session} onChange={(e) => { setSession(e.target.value); setSelected(null); }}>
+          <select id="fees-session" value={session} onChange={(e) => { setSession(e.target.value); setOpen(null); }}>
             {sessions.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
         </div>
         <div className="field">
           <label htmlFor="fees-term">Term</label>
-          <select id="fees-term" value={term} onChange={(e) => { setTerm(e.target.value); setSelected(null); }}>
+          <select id="fees-term" value={term} onChange={(e) => { setTerm(e.target.value); setOpen(null); }}>
             {TERMS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
           </select>
         </div>
@@ -86,128 +96,55 @@ export default function FeesAdmin() {
 
       <ReapplyFees sessions={sessions} onDone={load} />
 
-      <ScheduleLoader onDone={load} />
-
       <FeeForm key={`${session}-${term}`} session={session} term={term} onSaved={load} />
 
-      <div className="gallery-toggle" role="group" aria-label="Fee views" style={{ marginTop: "2rem" }}>
-        <button type="button" className="gallery-chip" aria-selected={view === "items"} onClick={() => setView("items")}>
-          Fees for {termLabel(term)}, {session}
-        </button>
-        <button type="button" className="gallery-chip" aria-selected={view === "defaulters"} onClick={() => setView("defaulters")}>
-          Defaulters <span>{report.defaulters.length}</span>
-        </button>
-      </div>
-
-      {view === "items" && (
-        <section className="panel">
-          {shown.length === 0 ? (
-            <Notice>No fees for {termLabel(term)}, {session} yet. Add them above, or reapply them from another term.</Notice>
-          ) : (
-            <>
-              {shown.some((i) => i.scope === "session") && (
-                <p className="field-note">
-                  Fees marked <strong>Once per session</strong> (the PTA levy) are charged once
-                  for the whole session rather than per term, so they are listed with every term
-                  and count towards each of them. Everything else here belongs to{" "}
-                  {termLabel(term)} only.
-                </p>
-              )}
-              <div className="table-scroll">
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th>Fee</th>
-                      <th>Kind</th>
-                      <th>Class</th>
-                      <th>Campus</th>
-                      <th>Amount</th>
-                      <th>Paid</th>
-                      <th>Unpaid</th>
-                      <th><span className="sr-only">Actions</span></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {shown.map((i) => (
-                      <FeeRow key={i.id} item={i} onChanged={load} onOpen={() => setSelected(i.id)} />
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {item && (
-                <div className="event-day-panel" style={{ textAlign: "left", margin: "1.5rem 0 0" }}>
-                  <h3>{item.name} · {item.scope === "session" ? "Whole session" : termLabel(item.term)}, {item.session}</h3>
-                  <div className="split">
-                    <div>
-                      <h4>Paid ({item.paid.length})</h4>
-                      {item.paid.length ? (
-                        <ul className="plain-list">{item.paid.map((p) => <li key={p.uid}>{p.name}</li>)}</ul>
-                      ) : <p className="muted">Nobody has paid yet.</p>}
-                    </div>
-                    <div>
-                      <h4>Not paid ({item.unpaid.length})</h4>
-                      {item.unpaid.length ? (
-                        <ul className="plain-list">{item.unpaid.map((p) => <li key={p.uid}>{p.name}</li>)}</ul>
-                      ) : <p className="muted">Everyone has paid.</p>}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </>
-          )}
-        </section>
-      )}
-
-      {view === "defaulters" && (
-        <section className="panel">
-          <h2>Parents with outstanding payments</h2>
-          <p className="field-note">
-            Send a reminder to one parent or to everyone here. Reminders appear on the
-            parent&rsquo;s portal. A term&rsquo;s result stays locked until that term&rsquo;s
-            compulsory bills are paid in full; optional bills never lock a result.
-          </p>
-          {report.defaulters.length === 0 ? (
-            <Notice kind="success">Nobody has an outstanding payment.</Notice>
-          ) : (
-            <>
-              <div className="panel-actions">
-                <button type="button" className="btn btn-primary btn-sm" disabled={act.busy} onClick={() => remind(null)}>
-                  {act.busy ? "Sending…" : `Remind all ${report.defaulters.length}`}
-                </button>
-              </div>
-              <div className="table-scroll">
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th>Parent / pupil</th>
-                      <th>Owes</th>
-                      <th>For</th>
-                      <th><span className="sr-only">Actions</span></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {report.defaulters.map((d) => (
-                      <tr key={d.uid}>
-                        <td>{d.name || <span className="muted">Not set</span>}<div className="cell-email">{d.email}</div></td>
-                        <td><strong>{naira(d.owed)}</strong></td>
-                        <td>{d.unpaid.join(", ")}</td>
-                        <td>
-                          <button type="button" className="btn btn-outline btn-sm" disabled={act.busy} onClick={() => remind([d.uid])}>
-                            Remind
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )}
-          {act.error && <Notice kind="error">{act.error}</Notice>}
-          {sent && <p className="form-status" data-state="success" role="status">{sent}</p>}
-        </section>
-      )}
+      <section className="panel">
+        <h2>Fees for {termLabel(term)}, {session}</h2>
+        {groups.length === 0 ? (
+          <Notice>
+            No fees for {termLabel(term)}, {session} yet. Add them above, or reapply them from
+            another term.
+          </Notice>
+        ) : (
+          <>
+            {groups.some((g) => g.scope === "session") && (
+              <p className="field-note">
+                Fees marked <strong>Once per session</strong> (the PTA levy) are charged once for
+                the whole session rather than per term, so they are listed with every term and
+                count towards each of them. Everything else here belongs to {termLabel(term)} only.
+              </p>
+            )}
+            <div className="table-scroll">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Fee</th>
+                    <th>Type</th>
+                    <th>Prices</th>
+                    <th>Paid</th>
+                    <th>Unpaid</th>
+                    <th><span className="sr-only">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {groups.map((g) => (
+                    <FeeGroup
+                      key={g.name}
+                      group={g}
+                      session={session}
+                      term={term}
+                      open={open === g.name}
+                      onToggle={() => setOpen(open === g.name ? null : g.name)}
+                      onClose={() => setOpen(null)}
+                      onChanged={load}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </section>
     </>
   );
 }
@@ -285,131 +222,286 @@ function ReapplyFees({ sessions, onDone }) {
   );
 }
 
-// One click brings the session's fees up to the school's published price list:
-// every class at both campuses, with the optional fees marked. A fee that
-// already matches is left alone, so pressing it again changes nothing; one
-// that differs — a price, or the wrong charge (per term vs per session) — is
-// corrected where it stands.
-function ScheduleLoader({ onDone }) {
-  const [result, setResult] = useState("");
+// One named fee for the chosen term and session, covering every class and
+// campus it is set for. Edit opens its prices; Delete takes the whole fee
+// away, as long as nobody has paid it.
+function FeeGroup({ group, session, term, open, onToggle, onClose, onChanged }) {
   const act = useAction();
 
-  async function loadFees() {
-    const again = result ? " Anything already set is left alone." : "";
+  async function remove() {
+    const where =
+      group.scope === "session" ? `the whole ${session} session` : `${termLabel(term)}, ${session}`;
     if (
       !confirm(
-        "Set every fee for 2nd term, 2026/2027 — both campuses, every class — to the school's published prices?" +
-          again
+        `Remove "${group.name}" for ${where}? Every class and campus it is set for goes with it.`
       )
     ) {
       return;
     }
-    setResult("");
-    const out = await act.run(() => api("/api/admin/fees/schedule", { method: "POST" }));
+    const out = await act.run(
+      () =>
+        api("/api/admin/fees/remove", {
+          method: "POST",
+          body: { name: group.name, session, term, scope: group.scope },
+        }),
+      `${group.name} removed.`
+    );
     if (out) {
-      setResult(
-        `${out.created} ${out.created === 1 ? "fee" : "fees"} added for ${out.label}` +
-          (out.updated ? `, ${out.updated} corrected to the price list` : "") +
-          (out.skipped ? `, ${out.skipped} already matching` : "") +
-          ". Any price you change by hand stays until the price list is pressed again."
-      );
-      onDone();
-    }
-  }
-
-  return (
-    <form
-      className="form"
-      onSubmit={(e) => {
-        e.preventDefault();
-        loadFees();
-      }}
-      noValidate
-    >
-      <h2>Load the fee price list</h2>
-      <p className="field-note">
-        Sets every fee for 2nd term, 2026/2027 at both campuses — school fees, exam, afternoon
-        lesson, career day, chess, PTA and the school bus (marked optional) — to the
-        school&rsquo;s published prices. Fees that already match are left alone; one with a
-        different price, or charged for the wrong period (per term vs once per session), is
-        corrected where it stands, so it is safe to press again. Session-wide fees — the PTA
-        levy — then show under every term of the session; everything else belongs to 2nd term
-        only.
-      </p>
-      {act.error && <p className="form-status" data-state="error" role="alert">{act.error}</p>}
-      {result && <p className="form-status" data-state="success" role="status">{result}</p>}
-      <button type="submit" className="btn btn-primary" disabled={act.busy}>
-        {act.busy ? "Adding fees…" : "Load 2nd term, 2026/2027 fees"}
-      </button>
-    </form>
-  );
-}
-
-function FeeRow({ item, onChanged, onOpen }) {
-  const [editing, setEditing] = useState(false);
-  const [amount, setAmount] = useState(item.amount);
-  const act = useAction();
-
-  async function saveAmount(e) {
-    e.preventDefault();
-    const out = await act.run(() => api(`/api/admin/fees/${item.id}`, { method: "PATCH", body: { amount } }));
-    if (out) {
-      setEditing(false);
+      onClose();
       onChanged();
     }
   }
 
-  async function remove() {
-    if (!confirm(`Remove "${item.name}"?`)) return;
-    const out = await act.run(() => api(`/api/admin/fees/${item.id}`, { method: "DELETE" }));
+  return (
+    <>
+      <tr>
+        <td>
+          <strong>{group.name}</strong>
+          {group.optional && <span className="fee-tag">Optional</span>}
+        </td>
+        <td>
+          {group.kind === "school" ? "School fees" : "Other"}
+          <div className="cell-email">
+            {group.scope === "session" ? "Once per session" : termLabel(term)}
+          </div>
+        </td>
+        <td>{group.items.length}</td>
+        <td>{group.paid}</td>
+        <td>{group.unpaid}</td>
+        <td>
+          <div className="panel-actions">
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              aria-expanded={open}
+              onClick={onToggle}
+            >
+              {open ? "Close" : "Edit"}
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              disabled={act.busy}
+              onClick={remove}
+            >
+              Delete
+            </button>
+          </div>
+          {act.error && <p className="form-status" data-state="error" role="alert">{act.error}</p>}
+        </td>
+      </tr>
+
+      {open && (
+        <tr className="row-detail">
+          <td colSpan={6}>
+            <FeeEditor group={group} session={session} term={term} onChanged={onChanged} />
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
+
+// The prices of one fee, edited one at a time: pick a campus, then a class —
+// each option showing the price set there — and change it. A class with no
+// price yet can be given one; an existing price can be taken away.
+function FeeEditor({ group, session, term, onChanged }) {
+  // The server keeps these in lib/server/fees, which this client file cannot
+  // import, so they are repeated here.
+  const classesFor = (campusId) => {
+    const ids = [...teachable];
+    if (group.items.some((i) => i.campus === campusId && i.class === ALL_CLASSES)) {
+      ids.unshift(ALL_CLASSES);
+    }
+    return ids;
+  };
+  const priceAt = (campusId, classId) =>
+    group.items.find((i) => i.campus === campusId && i.class === classId) || null;
+
+  const start = group.items[0]?.campus || site.campuses[0].id;
+  const [campus, setCampus] = useState(start);
+  const [cls, setCls] = useState(() => classesFor(start)[0]);
+  const [amount, setAmount] = useState(() => {
+    const r = priceAt(start, classesFor(start)[0]);
+    return r ? String(r.amount) : "";
+  });
+  const act = useAction();
+
+  const campusIds = [
+    ...site.campuses.map((c) => c.id),
+    ...(group.items.some((i) => i.campus === ALL_CAMPUSES) ? [ALL_CAMPUSES] : []),
+  ];
+  const classIds = classesFor(campus);
+  const record = priceAt(campus, cls);
+  const campusLabel = (id) =>
+    id === ALL_CAMPUSES ? "All campuses" : site.campuses.find((c) => c.id === id)?.name || id;
+  const classLabel = (id) => (id === ALL_CLASSES ? "All classes" : id);
+
+  function pickCampus(id) {
+    setCampus(id);
+    const next = classesFor(id)[0];
+    setCls(next);
+    const r = priceAt(id, next);
+    setAmount(r ? String(r.amount) : "");
+  }
+
+  function pickClass(id) {
+    setCls(id);
+    const r = priceAt(campus, id);
+    setAmount(r ? String(r.amount) : "");
+  }
+
+  async function save(e) {
+    e.preventDefault();
+    const value = Math.round(Number(amount));
+    const body = record
+      ? { amount: value }
+      : {
+          name: group.name,
+          kind: group.kind,
+          amount: value,
+          class: cls,
+          campus,
+          session,
+          term,
+          scope: group.scope,
+          optional: group.optional,
+        };
+    const out = await act.run(
+      () =>
+        record
+          ? api(`/api/admin/fees/${record.id}`, { method: "PATCH", body })
+          : api("/api/admin/fees", { method: "POST", body }),
+      record ? "Price saved." : "Price added."
+    );
     if (out) onChanged();
   }
 
+  async function removePrice() {
+    if (!record) return;
+    if (
+      !confirm(`Remove the ${naira(record.amount)} ${classLabel(cls)} price for ${group.name}?`)
+    ) {
+      return;
+    }
+    const out = await act.run(
+      () => api(`/api/admin/fees/${record.id}`, { method: "DELETE" }),
+      "Price removed."
+    );
+    if (out) {
+      setAmount("");
+      onChanged();
+    }
+  }
+
   return (
-    <tr>
-      <td>
-        {item.name}
-        {item.optional && <span className="fee-tag">Optional</span>}
-      </td>
-      <td>
-        {item.kind === "school" ? "School fees" : "Other"}
-        <div className="cell-email">
-          {item.scope === "session" ? "Once per session" : termLabel(item.term)}
-          {item.optional ? " · does not lock" : ""}
-        </div>
-      </td>
-      <td>{item.class}</td>
-      <td>{item.campus === "all" ? "All campuses" : site.campuses.find((c) => c.id === item.campus)?.state}</td>
-      <td>
-        {editing ? (
-          <form className="inline-form" onSubmit={saveAmount}>
+    <div className="outstanding-detail">
+      <p className="field-note">
+        <strong>{group.name}</strong> — choose a campus, then a class, to see the price set for
+        it there and change it. Every class shows its own price.
+      </p>
+      <form className="form" onSubmit={save} noValidate>
+        <div className="form-row">
+          <div className="field">
+            <label htmlFor="edit-campus">Campus</label>
+            <select id="edit-campus" value={campus} onChange={(e) => pickCampus(e.target.value)}>
+              {campusIds.map((id) => (
+                <option key={id} value={id}>{campusLabel(id)}</option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="edit-class">Class and price</label>
+            <select id="edit-class" value={cls} onChange={(e) => pickClass(e.target.value)}>
+              {classIds.map((id) => {
+                const r = priceAt(campus, id);
+                return (
+                  <option key={id} value={id}>
+                    {classLabel(id)} — {r ? naira(r.amount) : "not set"}
+                  </option>
+                );
+              })}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="edit-amount">Price in naira</label>
             <input
+              id="edit-amount"
               type="number"
               min="1"
               step="1"
+              inputMode="numeric"
               value={amount}
+              placeholder={record ? "" : "no price yet"}
               onChange={(e) => setAmount(e.target.value)}
-              aria-label={`New amount for ${item.name}`}
-              style={{ width: "8rem" }}
             />
-            <button type="submit" className="btn btn-primary btn-sm" disabled={act.busy}>Save</button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(false)}>Cancel</button>
-          </form>
-        ) : (
-          naira(item.amount)
-        )}
-        {act.error && <p className="form-status" data-state="error" role="alert">{act.error}</p>}
-      </td>
-      <td>{item.paid.length}</td>
-      <td>{item.unpaid.length}</td>
-      <td>
-        <div className="panel-actions">
-          <button type="button" className="btn btn-outline btn-sm" onClick={onOpen}>View</button>
-          <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditing(true)}>Change price</button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={remove} disabled={act.busy}>Remove</button>
+          </div>
         </div>
-      </td>
-    </tr>
+        {act.error && <p className="form-status" data-state="error" role="alert">{act.error}</p>}
+        {act.message && (
+          <p className="form-status" data-state="success" role="status">{act.message}</p>
+        )}
+        <div className="panel-actions">
+          <button type="submit" className="btn btn-primary btn-sm" disabled={act.busy}>
+            {act.busy ? "Saving…" : record ? "Save price" : "Add price"}
+          </button>
+          {record && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              disabled={act.busy}
+              onClick={removePrice}
+            >
+              Remove this price
+            </button>
+          )}
+        </div>
+      </form>
+
+      <div className="table-scroll" style={{ marginTop: "1rem" }}>
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Class</th>
+              <th>Price at {campusLabel(campus)}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {classIds.map((id) => {
+              const r = priceAt(campus, id);
+              const chosen = id === cls;
+              return (
+                <tr
+                  key={id}
+                  className="row-link"
+                  aria-current={chosen ? "true" : undefined}
+                  tabIndex={0}
+                  onClick={() => pickClass(id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      pickClass(id);
+                    }
+                  }}
+                >
+                  <td>
+                    {classLabel(id)}
+                    {chosen && <span className="fee-tag">Editing</span>}
+                  </td>
+                  <td>
+                    {r ? <strong>{naira(r.amount)}</strong> : <span className="muted">not set</span>}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="field-note">
+        Click a class to edit its price above. A class shown as <em>not set</em> is not charged
+        this fee.
+      </p>
+    </div>
   );
 }
 
