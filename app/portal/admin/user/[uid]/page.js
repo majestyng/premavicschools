@@ -12,6 +12,7 @@ import ResultSheet from "@/components/portal/ResultSheet";
 import PassportEditor from "@/components/portal/PassportEditor";
 import AssessmentFields from "@/components/portal/AssessmentFields";
 import ResultAudit from "@/components/portal/ResultAudit";
+import BillActions from "@/components/portal/BillActions";
 import { assessmentValue, hasAssessment } from "@/lib/assessment";
 import { CLASSES, GRADUATED, MAX_SCORES, TERMS, caOf, classroomLabel, assignableSessions, currentSession, previousClass } from "@/lib/academic";
 import ClassroomPicker from "@/components/portal/ClassroomPicker";
@@ -265,6 +266,7 @@ export default function AdminUser({ params }) {
                             <th>Session</th>
                             <th>Amount</th>
                             <th>Status</th>
+                            <th><span className="sr-only">Change</span></th>
                           </tr>
                         </thead>
                         <tbody>
@@ -287,6 +289,9 @@ export default function AdminUser({ params }) {
                                   <span className="pill pill-off">Unpaid</span>
                                 )}
                               </td>
+                              <td>
+                                <BillActions uid={uid} bill={b} onSaved={load} />
+                              </td>
                             </tr>
                           ))}
                         </tbody>
@@ -295,7 +300,9 @@ export default function AdminUser({ params }) {
                     <p className="field-note">
                       {user.fees.some((b) => !b.paid)
                         ? <>Outstanding: <strong>₦{user.fees.filter((b) => !b.paid).reduce((n, b) => n + (b.outstanding ?? b.amount), 0).toLocaleString()}</strong>. A term&rsquo;s result stays locked until that term&rsquo;s compulsory fees are paid in full; other terms are unaffected, and optional fees never lock a result.</>
-                        : "All fees are paid."}
+                        : "All fees are paid."}{" "}
+                      Use the buttons on a row to mark a bill paid, or to record what was
+                      handed in at the office — school fees can be part paid.
                     </p>
                   </>
                 ) : (

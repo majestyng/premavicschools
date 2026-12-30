@@ -1,13 +1,16 @@
 "use client";
 
-// Admin: every student who still owes on any bill. One click on a student
-// opens their unpaid bills — the fee, the term and session it belongs to,
-// what has been paid and what is still due. Sorted by the largest balance.
+// Admin: every student who still owes on any bill, with a search box to find
+// one. One click on a student opens their unpaid bills — the fee, the term and
+// session it belongs to, what has been paid and what is still due — and from
+// there a bill can be marked paid, or what was handed in at the office
+// recorded against it. Sorted by the largest balance.
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/firebase";
 import { useAction, Loading, Notice } from "@/components/portal/PortalShell";
+import BillActions from "@/components/portal/BillActions";
 import { site } from "@/lib/site";
 
 const naira = (n) => `₦${Number(n || 0).toLocaleString()}`;
@@ -19,6 +22,7 @@ const when = (b) =>
 export default function Outstanding() {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState("");
+  const [query, setQuery] = useState(""); // find one student among those owing
   const [open, setOpen] = useState(null); // uid of the student whose bills are shown
   const [sent, setSent] = useState("");
   const act = useAction();
@@ -56,6 +60,15 @@ export default function Outstanding() {
   if (!rows) return <Loading what="Loading outstanding fees" />;
 
   const total = rows.reduce((n, r) => n + r.owed, 0);
+  const q = query.trim().toLowerCase();
+  // The search narrows the list; the totals above always cover everyone.
+  const shown = q
+    ? rows.filter(
+        (r) =>
+          (r.name || "").toLowerCase().includes(q) ||
+          (r.email || "").toLowerCase().includes(q)
+      )
+    : rows;
 
   return (
     <section className="form">
@@ -63,9 +76,21 @@ export default function Outstanding() {
       <p className="field-note">
         Every student who has not cleared all of their bills:{" "}
         <strong>{rows.length}</strong> student{rows.length === 1 ? "" : "s"} owing{" "}
-        <strong>{naira(total)}</strong> in total. Click a student to see each bill and the
-        term it is for.
+        <strong>{naira(total)}</strong> in total. Search by name or email, then click a
+        student to see each bill and the term it is for, mark one paid, or record a part
+        payment.
       </p>
+
+      <div className="field">
+        <label htmlFor="outstanding-search">Search students</label>
+        <input
+          id="outstanding-search"
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="e.g. Ada, or ada@example.com"
+        />
+      </div>
 
       <div className="panel-actions">
         <button type="button" className="btn btn-ghost btn-sm" onClick={load}>
@@ -74,10 +99,14 @@ export default function Outstanding() {
         <button
           type="button"
           className="btn btn-outline btn-sm"
-          disabled={act.busy || rows.length === 0}
-          onClick={() => remind(null)}
+          disabled={act.busy || shown.length === 0}
+          onClick={() => remind(shown.map((r) => r.uid))}
         >
-          {act.busy ? "Sending…" : `Remind all ${rows.length}`}
+          {act.busy
+            ? "Sending…"
+            : q
+              ? `Remind ${shown.length} matching`
+              : `Remind all ${shown.length}`}
         </button>
       </div>
       {act.error && <Notice kind="error">{act.error}</Notice>}
@@ -85,6 +114,8 @@ export default function Outstanding() {
 
       {rows.length === 0 ? (
         <Notice kind="success">Every student has cleared their bills.</Notice>
+      ) : shown.length === 0 ? (
+        <Notice>No student owing money matches &ldquo;{query.trim()}&rdquo;.</Notice>
       ) : (
         <div className="table-scroll">
           <table className="table">
@@ -98,7 +129,7 @@ export default function Outstanding() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
+              {shown.map((r) => (
                 <OutstandingRow
                   key={r.uid}
                   row={r}
@@ -106,6 +137,7 @@ export default function Outstanding() {
                   act={act}
                   onToggle={() => setOpen(open === r.uid ? null : r.uid)}
                   onRemind={() => remind([r.uid])}
+                  onSaved={load}
                 />
               ))}
             </tbody>
@@ -116,9 +148,9 @@ export default function Outstanding() {
   );
 }
 
-// act and onRemind come from the parent: this row only reports on one
-// student, but can nudge that parent from here too.
-function OutstandingRow({ row, open, onToggle, act, onRemind }) {
+// act, onRemind and onSaved come from the parent: this row only reports on
+// one student, but can nudge that parent, and change a bill, from here too.
+function OutstandingRow({ row, open, onToggle, act, onRemind, onSaved }) {
   const bills = Array.isArray(row.bills) ? row.bills : [];
   const terms = [...new Set(bills.map(when))];
 
@@ -156,9 +188,12 @@ function OutstandingRow({ row, open, onToggle, act, onRemind }) {
           <td colSpan={5}>
             <div className="outstanding-detail">
               <p className="field-note">
-                Unpaid bills for {row.name || row.email}. A term&rsquo;s result stays locked
-                until that term&rsquo;s compulsory bills are paid in full; optional bills never
-                lock a result.
+                Unpaid bills for {row.name || row.email}. Mark one paid once the money is in,
+                or record what has been handed in for a school fee — any amount up to what is
+                still due, so a part payment made at the office can be written down here.
+                Other fees are settled in full. A term&rsquo;s result stays locked until that
+                term&rsquo;s compulsory bills are paid in full; optional bills never lock a
+                result.
               </p>
               <div className="panel-actions">
                 <button
@@ -182,6 +217,7 @@ function OutstandingRow({ row, open, onToggle, act, onRemind }) {
                       <th>Amount</th>
                       <th>Paid</th>
                       <th>Still due</th>
+                      <th><span className="sr-only">Change</span></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -203,6 +239,9 @@ function OutstandingRow({ row, open, onToggle, act, onRemind }) {
                           ) : (
                             <span className="pill pill-off">{naira(b.outstanding)}</span>
                           )}
+                        </td>
+                        <td>
+                          <BillActions uid={row.uid} bill={b} onSaved={onSaved} />
                         </td>
                       </tr>
                     ))}

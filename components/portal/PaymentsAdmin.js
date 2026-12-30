@@ -1,12 +1,14 @@
 "use client";
 
 // Administrator: search for a student or parent, pick the session and term,
-// then change the status of their school fee and other fee bills between paid
-// and unpaid.
+// then change the status of their school fee and other fee bills — mark one
+// paid or unpaid, or record what has actually been handed in for it, part
+// payments on school fees included.
 
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/firebase";
 import { useAction, Loading, Notice } from "@/components/portal/PortalShell";
+import BillActions from "@/components/portal/BillActions";
 import { TERMS, currentSession, sessionOptions } from "@/lib/academic";
 import { site } from "@/lib/site";
 
@@ -57,12 +59,9 @@ export default function PaymentsAdmin() {
     [data, session, term]
   );
 
-  async function setPaid(bill, paid) {
-    const out = await act.run(
-      () => api("/api/admin/payments", { method: "PATCH", body: { uid, feeId: bill.id, paid } }),
-      `${bill.name} marked ${paid ? "paid" : "unpaid"}.`
-    );
-    if (out) setData((d) => ({ ...d, bills: out.bills, owed: out.owed }));
+  // A bill has changed: take the server's list back so the totals follow.
+  function saved(out) {
+    setData((d) => ({ ...d, bills: out.bills, owed: out.owed }));
   }
 
   if (loadError) return <Notice kind="error">{loadError}</Notice>;
@@ -72,9 +71,10 @@ export default function PaymentsAdmin() {
     <section className="form">
       <h2>Payments</h2>
       <p className="field-note">
-        Search for a student or parent, choose the session and term, then change the status of
-        any school fee or other fee bill. Use this when a payment was made at the school office.
-        Changing a bill to unpaid locks their results again.
+        Search for a student or parent, choose the session and term, then change any of their
+        bills: mark it paid or unpaid, or record what was actually handed in at the school
+        office — school fees can be part paid, every other fee is settled in full. Changing a
+        bill to unpaid locks their results again.
       </p>
 
       <div className="form-row">
@@ -167,14 +167,7 @@ export default function PaymentsAdmin() {
                           )}
                         </td>
                         <td>
-                          <button
-                            type="button"
-                            className="btn btn-outline btn-sm"
-                            disabled={act.busy}
-                            onClick={() => setPaid(b, !b.paid)}
-                          >
-                            {b.paid ? "Mark as unpaid" : "Mark as paid"}
-                          </button>
+                          <BillActions uid={uid} bill={b} onSaved={saved} />
                         </td>
                       </tr>
                     ))}

@@ -2,11 +2,13 @@
 //   GET                         -> { students }          every student and parent, for choosing
 //   GET  ?report=outstanding    -> { students }          every student with bills still owed, bills included
 //   GET  ?uid=...               -> { student, bills }    one student's school and other fee bills
-//   PATCH { uid, feeId, paid }  -> { bills }             mark one bill paid or unpaid
+//   PATCH { uid, feeId, paid }  -> { bills, owed }       mark one bill paid or unpaid
+//   PATCH { uid, feeId, amount }-> { bills, owed }       record what has been paid on one bill
+//                                                       (part payments: school fees only)
 
 import { route, body, ok, callerWithRole, ApiError } from "@/lib/server/api";
 import { allStudents } from "@/lib/server/portal";
-import { billsForStudent, setBillPaid, outstandingReport } from "@/lib/server/fees";
+import { billsForStudent, setBillPaid, setBillAmount, outstandingReport } from "@/lib/server/fees";
 
 export const GET = route(async (request) => {
   await callerWithRole(request, "admin");
@@ -42,7 +44,20 @@ export const GET = route(async (request) => {
 export const PATCH = route(async (request) => {
   const admin = await callerWithRole(request, "admin");
   const data = await body(request);
-  if (!data.uid || !data.feeId || typeof data.paid !== "boolean") {
+  if (!data.uid || !data.feeId) throw new ApiError("Choose a student and a bill.", 400);
+
+  // An amount records what has actually been paid, part payments included.
+  if (data.amount !== undefined && data.amount !== null && data.amount !== "") {
+    const { bills, owed } = await setBillAmount({
+      uid: String(data.uid),
+      feeId: String(data.feeId),
+      amount: Number(data.amount),
+      by: admin.email,
+    });
+    return ok({ bills, owed });
+  }
+
+  if (typeof data.paid !== "boolean") {
     throw new ApiError("Choose a student, a bill, and whether it is paid.", 400);
   }
   const { bills, owed } = await setBillPaid({

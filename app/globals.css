@@ -770,6 +770,15 @@ p { margin: 0; text-wrap: pretty; }
 .row-link-toggle { white-space: nowrap; font-weight: 700; color: var(--crest-blue); }
 .row-detail > td { background: var(--paper); }
 .outstanding-detail { padding: 0.5rem 0.25rem 0.75rem; }
+/* Admin bill lists: mark a bill paid, or record what was handed in for it. */
+.bill-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.bill-part { display: flex; align-items: center; gap: 0.4rem; }
+.bill-part input {
+  width: 8.5rem; font: 600 1rem var(--body); padding: 0.35rem 0.55rem;
+  border: 2px solid var(--line); border-radius: 0.5rem; background: var(--paper);
+}
+.bill-part input:focus { outline: none; border-color: var(--crest-blue); box-shadow: 0 0 0 3px var(--gold); }
+.bill-actions .form-status { flex-basis: 100%; margin: 0.2rem 0 0; font-size: 0.875rem; padding: 0.4rem 0.65rem; }
 .table-inner { margin-top: 0.35rem; }
 .form-status { font-weight: 600; padding: 0.875rem 1rem; border-radius: 0.75rem; }
 .form-status[data-state="success"] { background: #e3f6e8; color: #145a2c; }
