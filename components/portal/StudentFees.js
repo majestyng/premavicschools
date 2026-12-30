@@ -2,9 +2,10 @@
 
 // Student & parent: school and other fees. Pay the bills you choose through
 // Paystack. School fees can be paid in parts (at least 70% first, the rest
-// later); other fees are paid in full. This page shows the bills and their
-// status only — which of them have to be cleared before a term's result can
-// be checked is shown when that result is checked, never here.
+// later); other fees are paid in full. The list can be narrowed to one session
+// and one term with the two pickers above it. This page shows the bills and
+// their status only — which of them have to be cleared before a term's result
+// can be checked is shown when that result is checked, never here.
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/firebase";
@@ -12,7 +13,9 @@ import { useAction, Loading, Notice } from "@/components/portal/PortalShell";
 
 const naira = (n) => `₦${Number(n || 0).toLocaleString()}`;
 const TERM_LABEL = { "1st": "1st term", "2nd": "2nd term", "3rd": "3rd term" };
+const TERM_ORDER = ["1st", "2nd", "3rd"];
 const MIN_PART = 0.7; // school fees: at least 70% must be covered first
+const ALL = "all"; // both pickers start with everything in view
 
 // The smallest part payment the server will accept for this bill.
 function minPart(bill) {
@@ -25,6 +28,9 @@ export default function StudentFees() {
   const [picked, setPicked] = useState([]);
   const [amounts, setAmounts] = useState({});
   const [loadError, setLoadError] = useState("");
+  // Which session and term the list is showing. Both start on everything.
+  const [feeSession, setFeeSession] = useState(ALL);
+  const [feeTerm, setFeeTerm] = useState(ALL);
   const act = useAction();
 
   async function load() {
@@ -61,9 +67,25 @@ export default function StudentFees() {
     b.scope === "session"
       ? `Whole session, ${b.session}`
       : `${TERM_LABEL[b.term] || b.term}, ${b.session}`;
+
+  // The pickers: every session this child has bills for, and every term that
+  // appears among them. A session fee applies to every term of its session, so
+  // it stays in view whichever term is chosen.
+  const sessions = [...new Set(data.bills.map((b) => b.session).filter(Boolean))];
+  const terms = TERM_ORDER.filter((t) => data.bills.some((b) => b.term === t));
+  const shown = data.bills.filter(
+    (b) =>
+      (feeSession === ALL || b.session === feeSession) &&
+      (feeTerm === ALL || b.term === feeTerm || b.scope === "session")
+  );
+  const shownUnpaid = shown.filter((b) => !b.paid);
+  const shownOwed = shownUnpaid.reduce((n, b) => n + b.outstanding, 0);
+  const narrowed = feeSession !== ALL || feeTerm !== ALL;
+
   const billById = Object.fromEntries(data.bills.map((b) => [b.id, b]));
   const chosenItems = () =>
     picked
+      .filter((id) => shown.some((b) => b.id === id)) // nothing hidden gets paid
       .map((id) => {
         const bill = billById[id];
         if (!bill || bill.paid) return null;
@@ -104,91 +126,154 @@ export default function StudentFees() {
 
       {data.bills.length === 0 ? (
         <p className="muted">No fees have been set for your child yet.</p>
-      ) : unpaid.length === 0 ? (
-        <Notice kind="success">All fees are paid. Thank you.</Notice>
       ) : (
         <>
-          <p className="field-note">
-            Outstanding: <strong>{naira(data.owed)}</strong>. School fees can be paid in parts:
-            at least {Math.round(MIN_PART * 100)}% now, the rest later. Other fees are paid in
-            full. Which fees have to be cleared before a result can be checked is shown when you
-            check it.
-          </p>
+          {unpaid.length === 0 && (
+            <Notice kind="success">All fees are paid. Thank you.</Notice>
+          )}
 
-          <div className="table-scroll">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th><span className="sr-only">Choose</span></th>
-                  <th>Fee</th>
-                  <th>Term</th>
-                  <th>Amount</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.bills.map((b) => (
-                  <tr key={b.id}>
-                    <td>
-                      {!b.paid && (
-                        <input
-                          type="checkbox"
-                          aria-label={`Pay ${b.name}`}
-                          checked={picked.includes(b.id)}
-                          onChange={() => toggle(b)}
-                        />
-                      )}
-                    </td>
-                    <td>
-                      {b.name}
-                      {b.optional && <span className="fee-tag">Optional</span>}
-                      {!b.paid && picked.includes(b.id) && b.kind === "school" && b.outstanding > 0 && (
-                        <div className="fee-part">
-                          <label htmlFor={`part-${b.id}`}>Paying now</label>
-                          <input
-                            id={`part-${b.id}`}
-                            type="number"
-                            inputMode="numeric"
-                            min={minPart(b)}
-                            max={b.outstanding}
-                            step="50"
-                            value={amounts[b.id] ?? String(b.outstanding)}
-                            onChange={(e) =>
-                              setAmounts((a) => ({ ...a, [b.id]: e.target.value }))
-                            }
-                          />
-                          <span className="hint">
-                            Up to {naira(b.outstanding)}. At least {naira(minPart(b))} unless
-                            this clears the bill.
-                          </span>
-                        </div>
-                      )}
-                    </td>
-                    <td>{when(b)}</td>
-                    <td>{naira(b.amount)}</td>
-                    <td>
-                      {b.paid ? (
-                        <span className="pill pill-on">Paid</span>
-                      ) : b.paidAmount > 0 ? (
-                        <span className="pill pill-wait">
-                          {naira(b.paidAmount)} of {naira(b.amount)} paid
-                        </span>
-                      ) : (
-                        <span className="pill pill-off">Unpaid</span>
-                      )}
-                    </td>
-                  </tr>
+          {unpaid.length > 0 && (
+            <p className="field-note">
+              {narrowed ? (
+                <>
+                  Showing <strong>{shown.length}</strong> of {data.bills.length} bills —{" "}
+                  <strong>{naira(shownOwed)}</strong> still due in this view, {naira(data.owed)}{" "}
+                  in total.{" "}
+                </>
+              ) : (
+                <>
+                  Outstanding: <strong>{naira(data.owed)}</strong>.{" "}
+                </>
+              )}
+              School fees can be paid in parts: at least {Math.round(MIN_PART * 100)}% now, the
+              rest later. Other fees are paid in full. Which fees have to be cleared before a
+              result can be checked is shown when you check it.
+            </p>
+          )}
+
+          <div className="portal-filters">
+            <div className="field">
+              <label htmlFor="fees-session">Session</label>
+              <select
+                id="fees-session"
+                value={sessions.includes(feeSession) ? feeSession : ALL}
+                onChange={(e) => setFeeSession(e.target.value)}
+              >
+                <option value={ALL}>All sessions</option>
+                {sessions.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
                 ))}
-              </tbody>
-            </table>
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="fees-term">Term</label>
+              <select
+                id="fees-term"
+                value={terms.includes(feeTerm) ? feeTerm : ALL}
+                onChange={(e) => setFeeTerm(e.target.value)}
+              >
+                <option value={ALL}>All terms</option>
+                {terms.map((t) => (
+                  <option key={t} value={t}>
+                    {TERM_LABEL[t] || t}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
-          {data.paymentsEnabled ? (
+          {shown.length === 0 ? (
+            <Notice>
+              No bills for this session and term.{" "}
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => {
+                  setFeeSession(ALL);
+                  setFeeTerm(ALL);
+                }}
+              >
+                Show all fees
+              </button>
+            </Notice>
+          ) : (
+            <div className="table-scroll">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th><span className="sr-only">Choose</span></th>
+                    <th>Fee</th>
+                    <th>Term</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((b) => (
+                    <tr key={b.id}>
+                      <td>
+                        {!b.paid && (
+                          <input
+                            type="checkbox"
+                            aria-label={`Pay ${b.name}`}
+                            checked={picked.includes(b.id)}
+                            onChange={() => toggle(b)}
+                          />
+                        )}
+                      </td>
+                      <td>
+                        {b.name}
+                        {b.optional && <span className="fee-tag">Optional</span>}
+                        {!b.paid && picked.includes(b.id) && b.kind === "school" && b.outstanding > 0 && (
+                          <div className="fee-part">
+                            <label htmlFor={`part-${b.id}`}>Paying now</label>
+                            <input
+                              id={`part-${b.id}`}
+                              type="number"
+                              inputMode="numeric"
+                              min={minPart(b)}
+                              max={b.outstanding}
+                              step="50"
+                              value={amounts[b.id] ?? String(b.outstanding)}
+                              onChange={(e) =>
+                                setAmounts((a) => ({ ...a, [b.id]: e.target.value }))
+                              }
+                            />
+                            <span className="hint">
+                              Up to {naira(b.outstanding)}. At least {naira(minPart(b))} unless
+                              this clears the bill.
+                            </span>
+                          </div>
+                        )}
+                      </td>
+                      <td>{when(b)}</td>
+                      <td>{naira(b.amount)}</td>
+                      <td>
+                        {b.paid ? (
+                          <span className="pill pill-on">Paid</span>
+                        ) : b.paidAmount > 0 ? (
+                          <span className="pill pill-wait">
+                            {naira(b.paidAmount)} of {naira(b.amount)} paid
+                          </span>
+                        ) : (
+                          <span className="pill pill-off">Unpaid</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {unpaid.length > 0 && (data.paymentsEnabled ? (
             <div className="panel-actions">
               <button
                 type="button"
                 className="btn btn-primary"
-                disabled={act.busy || picked.length === 0}
+                disabled={act.busy || chosenItems().length === 0}
                 onClick={() => pay(chosenItems())}
               >
                 {act.busy ? "Opening payment…" : `Pay ${naira(chosenTotal)} selected`}
@@ -201,10 +286,15 @@ export default function StudentFees() {
               >
                 Pay all {naira(data.owed)}
               </button>
+              {narrowed && (
+                <span className="field-note">
+                  Paying all clears every fee, not only those shown here.
+                </span>
+              )}
             </div>
           ) : (
             <p className="field-note">Online payment is coming soon. Please pay at the school office for now.</p>
-          )}
+          ))}
         </>
       )}
     </section>

@@ -18,12 +18,19 @@ import { CLASSES, GRADUATED, MAX_SCORES, TERMS, caOf, classroomLabel, assignable
 import ClassroomPicker from "@/components/portal/ClassroomPicker";
 import { site } from "@/lib/site";
 
+const ALL = "all"; // both fee pickers start with everything in view
+const TERM_LABEL = { "1st": "1st term", "2nd": "2nd term", "3rd": "3rd term" };
+const TERM_ORDER = ["1st", "2nd", "3rd"];
+
 export default function AdminUser({ params }) {
   const { uid } = use(params);
   const { me, loading, error } = usePortal("admin");
   const [user, setUser] = useState(null);
   const [loadError, setLoadError] = useState("");
   const [password, setPassword] = useState(null);
+  // Which session and term the "School and other fees" list is showing.
+  const [feeSession, setFeeSession] = useState(ALL);
+  const [feeTerm, setFeeTerm] = useState(ALL);
   const act = useAction();
 
   async function load() {
@@ -68,6 +75,19 @@ export default function AdminUser({ params }) {
     ? previousClass(currentClass === "Year 5" ? "Year 6" : currentClass)
     : null;
   const sessions = assignableSessions();
+  // The fee list: which sessions and terms this student actually has bills for,
+  // and which of them the pickers are showing. A session fee applies to every
+  // term of its session, so it stays in view whichever term is chosen.
+  const feeSessions = [...new Set((user.fees || []).map((b) => b.session).filter(Boolean))];
+  const feeTerms = TERM_ORDER.filter((t) => (user.fees || []).some((b) => b.term === t));
+  const shownFees = (user.fees || []).filter(
+    (b) =>
+      (feeSession === ALL || b.session === feeSession) &&
+      (feeTerm === ALL || b.term === feeTerm || b.scope === "session")
+  );
+  const feesOwed = (bills) =>
+    bills.filter((b) => !b.paid).reduce((n, b) => n + (b.outstanding ?? b.amount), 0);
+  const feeNarrowed = feeSession !== ALL || feeTerm !== ALL;
   const title = user
     ? (isStudent ? user.student?.bio?.fullName : user.name) || user.email
     : "Loading…";
@@ -258,25 +278,85 @@ export default function AdminUser({ params }) {
                 <h2>School and other fees</h2>
                 {user.fees?.length ? (
                   <>
+                    <div className="portal-filters">
+                      <div className="field">
+                        <label htmlFor="admin-fee-session">Session</label>
+                        <select
+                          id="admin-fee-session"
+                          value={feeSessions.includes(feeSession) ? feeSession : ALL}
+                          onChange={(e) => setFeeSession(e.target.value)}
+                        >
+                          <option value={ALL}>All sessions</option>
+                          {feeSessions.map((s) => (
+                            <option key={s} value={s}>
+                              {s}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="field">
+                        <label htmlFor="admin-fee-term">Term</label>
+                        <select
+                          id="admin-fee-term"
+                          value={feeTerms.includes(feeTerm) ? feeTerm : ALL}
+                          onChange={(e) => setFeeTerm(e.target.value)}
+                        >
+                          <option value={ALL}>All terms</option>
+                          {feeTerms.map((t) => (
+                            <option key={t} value={t}>
+                              {TERM_LABEL[t] || t}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <p className="portal-count">
+                      {feeNarrowed
+                        ? `Showing ${shownFees.length} of ${user.fees.length} bills`
+                        : `${user.fees.length} bill${user.fees.length === 1 ? "" : "s"}`}
+                    </p>
+
+                    {shownFees.length === 0 ? (
+                      <Notice>
+                        No bills for this session and term.{" "}
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => {
+                            setFeeSession(ALL);
+                            setFeeTerm(ALL);
+                          }}
+                        >
+                          Show all fees
+                        </button>
+                      </Notice>
+                    ) : (
                     <div className="table-scroll">
                       <table className="table">
                         <thead>
                           <tr>
                             <th>Fee</th>
                             <th>Session</th>
+                            <th>Term</th>
                             <th>Amount</th>
                             <th>Status</th>
                             <th><span className="sr-only">Change</span></th>
                           </tr>
                         </thead>
                         <tbody>
-                          {user.fees.map((b) => (
+                          {shownFees.map((b) => (
                             <tr key={`${b.id}`}>
                               <td>
                                 {b.name}
                                 {b.optional && <span className="fee-tag">Optional</span>}
                               </td>
                               <td>{b.session}</td>
+                              <td>
+                                {b.scope === "session"
+                                  ? "Whole session"
+                                  : TERM_LABEL[b.term] || b.term || "—"}
+                              </td>
                               <td>₦{b.amount.toLocaleString()}</td>
                               <td>
                                 {b.paid ? (
@@ -297,9 +377,10 @@ export default function AdminUser({ params }) {
                         </tbody>
                       </table>
                     </div>
+                    )}
                     <p className="field-note">
-                      {user.fees.some((b) => !b.paid)
-                        ? <>Outstanding: <strong>₦{user.fees.filter((b) => !b.paid).reduce((n, b) => n + (b.outstanding ?? b.amount), 0).toLocaleString()}</strong>. A term&rsquo;s result stays locked until that term&rsquo;s compulsory fees are paid in full; other terms are unaffected, and optional fees never lock a result.</>
+                      {feesOwed(user.fees) > 0
+                        ? <>Outstanding: <strong>₦{feesOwed(user.fees).toLocaleString()}</strong>{feeNarrowed ? <> (₦{feesOwed(shownFees).toLocaleString()} of it in this view)</> : null}. A term&rsquo;s result stays locked until that term&rsquo;s compulsory fees are paid in full; other terms are unaffected, and optional fees never lock a result.</>
                         : "All fees are paid."}{" "}
                       Use the buttons on a row to mark a bill paid, or to record what was
                       handed in at the office — school fees can be part paid.
