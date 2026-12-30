@@ -285,10 +285,11 @@ function ReapplyFees({ sessions, onDone }) {
   );
 }
 
-// One click loads the school's published price list for the session: every
-// class at both campuses, with the optional fees marked. Fees already set are
-// skipped, so pressing it again changes nothing — except a fee stored under
-// the wrong charge (per term vs per session), which is corrected in place.
+// One click brings the session's fees up to the school's published price list:
+// every class at both campuses, with the optional fees marked. A fee that
+// already matches is left alone, so pressing it again changes nothing; one
+// that differs — a price, or the wrong charge (per term vs per session) — is
+// corrected where it stands.
 function ScheduleLoader({ onDone }) {
   const [result, setResult] = useState("");
   const act = useAction();
@@ -297,7 +298,7 @@ function ScheduleLoader({ onDone }) {
     const again = result ? " Anything already set is left alone." : "";
     if (
       !confirm(
-        "Add every fee for 2nd term, 2026/2027 — both campuses, every class — at the school's published prices?" +
+        "Set every fee for 2nd term, 2026/2027 — both campuses, every class — to the school's published prices?" +
           again
       )
     ) {
@@ -308,9 +309,9 @@ function ScheduleLoader({ onDone }) {
     if (out) {
       setResult(
         `${out.created} ${out.created === 1 ? "fee" : "fees"} added for ${out.label}` +
-          (out.updated ? `, ${out.updated} corrected to match the price list` : "") +
-          (out.skipped ? `, ${out.skipped} already set and left alone` : "") +
-          ". Check the prices below and change any that differ."
+          (out.updated ? `, ${out.updated} corrected to the price list` : "") +
+          (out.skipped ? `, ${out.skipped} already matching` : "") +
+          ". Any price you change by hand stays until the price list is pressed again."
       );
       onDone();
     }
@@ -327,12 +328,13 @@ function ScheduleLoader({ onDone }) {
     >
       <h2>Load the fee price list</h2>
       <p className="field-note">
-        Adds every fee for 2nd term, 2026/2027 at both campuses: school fees, exam, afternoon
-        lesson, career day, chess, PTA and the school bus (marked optional), at the school&rsquo;s
-        published prices. Fees already set are left alone, and a fee charged for the wrong
-        period (per term vs once per session) is corrected, so it is safe to press again.
-        Session-wide fees — the PTA levy — then show under every term of the session; everything
-        else belongs to 2nd term only.
+        Sets every fee for 2nd term, 2026/2027 at both campuses — school fees, exam, afternoon
+        lesson, career day, chess, PTA and the school bus (marked optional) — to the
+        school&rsquo;s published prices. Fees that already match are left alone; one with a
+        different price, or charged for the wrong period (per term vs once per session), is
+        corrected where it stands, so it is safe to press again. Session-wide fees — the PTA
+        levy — then show under every term of the session; everything else belongs to 2nd term
+        only.
       </p>
       {act.error && <p className="form-status" data-state="error" role="alert">{act.error}</p>}
       {result && <p className="form-status" data-state="success" role="status">{result}</p>}
